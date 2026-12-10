@@ -1,7 +1,7 @@
 /* Rudiments Tracker service worker: versioned app-shell cache for offline;
    network-first HTML. Never cache or intercept /api/*, Google auth, or non-GET. */
 "use strict";
-var VERSION = "rt-v5-core";
+var VERSION = "rt-v6-adaptive";
 var APP = "rt-app-" + VERSION;
 var FILES = [
   "./",
@@ -12,6 +12,7 @@ var FILES = [
   "js/plan.js",
   "js/tempo-core.js",
   "js/studio.js",
+  "js/demo.js",
   "js/audio.js",
   "js/sync.js",
   "js/session.js",

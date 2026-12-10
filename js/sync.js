@@ -4,7 +4,8 @@
    and sent; server changes after our cursor come back and are applied. Last change wins per record, except
    that a clean max never drops (the server keeps the higher clean/hard). Entries and sessions are deleted
    remotely only through an explicit delete (RT.sync.del).
-   Tempo Studio: the new append-only kinds (b/k/t/w, js/studio.js) ride along as their own records.
+   Tempo Studio: the new append-only kinds (b/k/t/w and the adaptive r/h/u/y/a/g, js/studio.js) ride along as their
+   own records. DEMO (?demo=adaptive): sync is off entirely (configured() is false, no /api calls).
    PREVIEW SAFETY: on any host other than the production one (rudiments-tracker.pages.dev) sync is
    PULL-ONLY. It reads the account's data but never sends a change and never calls /api/claim, so a
    preview build (which shares the production D1 database) cannot write practice data. */
@@ -174,6 +175,7 @@ function sessionLive(){
 function tokenLive(){ return idTokenLive() || sessionLive(); }
 function hadAccount(){ return !!S.sub; }                    // cleared only by signing out
 function configured(){
+  if(RT.demo) return false;                                   // demo: never syncs, never talks to the server
   if(!endpoint()) return false;
   if(tokenLive()) return true;
   return !!S.code;
@@ -198,6 +200,7 @@ function keepSession(j){
 }
 // text/plain POST → a "simple" request, no CORS preflight. A live Google token wins over the access code.
 function call(body){
+  if(RT.demo) return Promise.reject(new Error("הדגמה: אין סנכרון"));
   var usingToken=tokenLive(), usingSession=!idTokenLive() && sessionLive();
   var cred=creds();
   var opts={method:"POST", cache:"no-store", headers:{"Content-Type":"text/plain;charset=utf-8"},
@@ -404,7 +407,7 @@ function signOut(){
 }
 function claim(code){
   code=String(code||"").trim();
-  if(preview()) return Promise.reject(new Error("בתצוגה המקדימה אי אפשר לשייך היסטוריה"));
+  if(preview() || RT.demo) return Promise.reject(new Error("בתצוגה המקדימה אי אפשר לשייך היסטוריה"));
   if(!tokenLive()) return Promise.reject(new Error("צריך להיכנס עם Google"));
   if(!code) return Promise.reject(new Error("הזן את קוד הגישה"));
   if(!apiUrl("claim")) return Promise.reject(new Error("חסרה כתובת שרת"));
@@ -429,6 +432,7 @@ function skipClaim(){
   S.hold=false; S.claimChecked=true; save(); schedule(50); return true;
 }
 function loadConfig(){
+  if(RT.demo) return;
   var url=apiUrl("config"); if(!url) return;
   fetch(url, {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(j){
     var id=j&&typeof j.googleClientId==="string"?j.googleClientId:"";
@@ -436,6 +440,7 @@ function loadConfig(){
   }, function(){});
 }
 function bootAccount(){
+  if(RT.demo) return false;
   if(!(tokenLive() && S.hold && !S.claimChecked && endpoint())) return false;
   call({ping:true}).then(function(j){
     var c=j.claim||{};

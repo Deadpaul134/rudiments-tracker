@@ -4,7 +4,15 @@
 "use strict";
 var RT = window.RT = window.RT || {};
 
-var STORE_KEY = "rimon-rudiments-v1";           // same keys as v1 → v1 data is picked up as-is
+/* ?demo=adaptive: a local-only demo with made-up data under its OWN storage prefix. It never reads or writes Paul's
+   keys, sync is switched off (js/sync.js), and the demo keys are wiped on every load (js/demo.js seeds them). */
+var DEMO = (function(){
+  try{ var q = new URLSearchParams(location.search || ""); return q.get("demo") === "adaptive" ? {screen:q.get("screen") || "today"} : null; }
+  catch(e){ return null; }
+})();
+RT.demo = DEMO;
+var STORE_KEY = DEMO ? "rimon-rudiments-demo" : "rimon-rudiments-v1";   // same keys as v1 → v1 data is picked up as-is
+if(DEMO){ try{ for(var di = localStorage.length - 1; di >= 0; di--){ var dk = localStorage.key(di); if(dk && dk.indexOf("rimon-rudiments-demo") === 0) localStorage.removeItem(dk); } }catch(e){} }
 var KEYS = {
   state: STORE_KEY,
   plan: STORE_KEY+"-plan",
