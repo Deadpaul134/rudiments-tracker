@@ -284,6 +284,24 @@ test.describe('/api/mentor: data', () => {
 });
 
 test.describe('/api/mentor: adaptive plan', () => {
+  test('an approved new record moves the working tempo only; clean max follows two clean runs at that tempo', async () => {
+    const { env } = makeEnv();
+    const ins = env.DB.raw.prepare('INSERT INTO user_records (user_sub, kind, id, data, deleted, updated_at, seq) VALUES (?, ?, ?, ?, 0, ?, ?)');
+    const t0 = Date.now() - 36e5, at = (m) => new Date(t0 + m * 60000).toISOString();
+    let seq = 1000;
+    const put = (kind, id, data) => ins.run(PAUL, kind, id, JSON.stringify(data), Date.now(), seq++);
+    put('t', 'para|rec', { rud: 'para', subdiv: 'שש-עשריות', from: 85, to: 87, date: at(0), kind: 'raise', auto: false, approved: true, record: true, reason: 'record' });
+    let R = (await body(await call(env))).rudiments;
+    expect(R.para.latestCleanMax).toMatchObject({ bpm: 85, source: 'baseline' });
+    expect(R.para.nextSuggestedTempo).toEqual({ bpm: 87, basis: 'approved-change' });
+    const runAt = (m, rating, why = []) => put('r', 'r_para' + m, { rud: 'para', block: 'rudiment', session: 's', bpm: 87, subdiv: 'שש-עשריות', bars: 16, rating, clean: rating === 'clean' && !why.length, why, date: at(m) });
+    runAt(1, 'clean'); runAt(2, 'clean', ['tension']);
+    R = (await body(await call(env))).rudiments;
+    expect(R.para.latestCleanMax.bpm).toBe(85);
+    runAt(3, 'clean'); runAt(4, 'clean');
+    R = (await body(await call(env))).rudiments;
+    expect(R.para.latestCleanMax).toMatchObject({ bpm: 87, source: 'clean-runs' });
+  });
   test('exposes the adaptive session, streaks, hand max, auto changes + undos, skips, block completions, stage criteria', async () => {
     const { env } = makeEnv();
     const j = await body(await call(env));

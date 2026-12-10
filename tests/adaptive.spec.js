@@ -109,11 +109,39 @@ test.describe('hybrid tempo rule (pure)', () => {
     expect(Object.keys(st.t)).toHaveLength(1);
     expect(core.streak(st, 'double').n).toBe(0);
   });
-  test('an approved new record raises the clean max; undoing it takes it back', () => {
+  test('an approved new record raises the working tempo only; the clean max waits for clean results at that tempo', () => {
+    const st = st0();
+    st.t['double|y'] = { rud: 'double', from: 80, to: 82, date: iso(NOW - 120000), kind: 'raise', auto: false, approved: true, record: true };
+    expect(core.workTempoInfo(st, 'double')).toEqual({ bpm: 82, basis: 'approved-change' });
+    expect(core.cleanMax(st, 'double')).toMatchObject({ bpm: 80, src: 'baseline' });
+    // one clean run at 82 is not enough (the rule is two in a row)
+    Object.assign(st.r, run('double', 82));
+    expect(core.cleanMax(st, 'double').bpm).toBe(80);
+    // a second clean 16-bar run in a row at 82 → clean max 82; the next raise (84) is again a new record → «אשר»
+    const d = decideAfter(st, run('double', 82));
+    expect(core.cleanMax(st, 'double')).toMatchObject({ bpm: 82, src: 'clean-runs' });
+    expect(d).toMatchObject({ kind: 'raise', need: 'record', from: 82, to: 84, cleanMax: 82 });
+  });
+  test('after an approved record: broke, tension, stops or pain at the new tempo never raise the clean max', () => {
+    for (const [rating, why] of [['broke', []], ['clean', ['tension']], ['clean', ['stops']], ['clean', ['pain']], ['ok', []]]) {
+      const st = st0();
+      st.t['double|y'] = { rud: 'double', from: 80, to: 82, date: iso(NOW - 120000), kind: 'raise', auto: false, approved: true, record: true };
+      Object.assign(st.r, run('double', 82), run('double', 82, rating, why));
+      expect(core.cleanMax(st, 'double').bpm, rating + ' ' + why).toBe(80);
+      // a block summary that was not clean twice does not count either
+      st.k.k1 = { rud: 'double', bpm: 82, date: iso(NOW - 1000), rating, why, reps: 1, subdiv: S16 };
+      expect(core.cleanMax(st, 'double').bpm, 'k ' + rating).toBe(80);
+    }
+    const st = st0();
+    st.k.k2 = { rud: 'double', bpm: 82, date: iso(NOW - 1000), rating: 'clean', why: [], reps: 2, subdiv: S16 };
+    expect(core.cleanMax(st, 'double')).toMatchObject({ bpm: 82, src: 'clean' });
+  });
+  test('undo of an approved record: a new record reverts the working tempo; nothing deleted, clean max untouched', () => {
     const st = st0();
     st.t['double|y'] = { rud: 'double', from: 80, to: 82, date: iso(NOW - 5000), kind: 'raise', auto: false, approved: true, record: true };
-    expect(core.cleanMax(st, 'double')).toMatchObject({ bpm: 82, src: 'record' });
     st.u.u2 = { rud: 'double', targetId: 'double|y', revertsTo: 80, date: iso(NOW - 1000) };
+    expect(core.workTempoInfo(st, 'double')).toEqual({ bpm: 80, basis: 'undo' });
+    expect(Object.keys(st.t)).toEqual(['double|y']);
     expect(core.cleanMax(st, 'double').bpm).toBe(80);
   });
 });
