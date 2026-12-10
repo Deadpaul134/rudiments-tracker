@@ -94,6 +94,8 @@ test.describe('baseline test', () => {
     await seed(page, {});
     await open(page);
     await page.click('#tStart');
+    await expect(page).toHaveURL(/#baseline$/);                          // the route switches on hashchange
+    await expect(page.locator('#screen-baseline')).toBeVisible();
     await page.keyboard.press('Space');
     expect((await B(page)).playing).toBe(true);
     await page.keyboard.press('ArrowUp');
@@ -219,6 +221,8 @@ test.describe('30-minute session', () => {
   test('keyboard: Space starts, arrows change tempo (Shift = 5), 1/2/3 rate, Enter continues, Esc asks before leaving', async ({ page }) => {
     await open(page);
     await page.click('#tStart');
+    await expect(page).toHaveURL(/#practice$/);                          // the route switches on hashchange
+    await expect(page.locator('#screen-practice')).toBeVisible();
     await page.keyboard.press('Space');
     expect((await P(page)).phase).toBe('countin');
     await page.keyboard.press('ArrowUp');
