@@ -54,10 +54,7 @@ function changes(id){ return core.changes(st, id); }
 var cleanTwice = core.cleanTwice;
 function cleanMax(id){ return core.cleanMax(st, id); }
 function workTempo(id){ return core.workTempo(st, id); }
-function checkRud(now){
-  var s = planStart(), weeks = s ? Math.floor((now - new Date(s).getTime()) / (7*864e5)) : 0;
-  return PLAN.CHECK_ORDER[Math.max(0, weeks) % PLAN.CHECK_ORDER.length];
-}
+function checkRud(now){ return core.checkRud(st, now); }
 function part(id, bpm, extra){ return Object.assign({rud:id, bpm:RT.clampBpm(bpm), subdiv:subdivOf(id)}, extra || {}); }
 
 /* today's 30-minute session, derived */

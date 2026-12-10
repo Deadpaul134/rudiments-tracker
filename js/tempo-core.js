@@ -34,6 +34,11 @@ function make(PLAN){
     var n = doneWorkouts(st).filter(function(w){ return !s || String(w.date) >= String(s); }).length;
     return PLAN.ROTATION[n % PLAN.ROTATION.length];
   }
+  // day 5 "check": one baseline rudiment, rotating week by week from the plan start
+  function checkRud(st, now){
+    var s = planStart(st), weeks = s ? Math.floor((now - new Date(s).getTime()) / (7*864e5)) : 0;
+    return PLAN.CHECK_ORDER[Math.max(0, weeks) % PLAN.CHECK_ORDER.length];
+  }
   // the 7 day keys (Sunday..Saturday) of the week that holds `todayKey` ("YYYY-MM-DD")
   function weekKeys(todayKey){
     var p = String(todayKey).split("-"), t = Date.UTC(+p[0], +p[1] - 1, +p[2]), dow = new Date(t).getUTCDay(), out = [];
@@ -104,7 +109,7 @@ function make(PLAN){
 
   return {
     list:list, baselines:baselines, planStart:planStart, stage:stage, planMonth:planMonth, doneWorkouts:doneWorkouts,
-    rotation:rotation, weekKeys:weekKeys, weekDays:weekDays, subdivOf:subdivOf, latestBaseline:latestBaseline,
+    rotation:rotation, checkRud:checkRud, weekKeys:weekKeys, weekDays:weekDays, subdivOf:subdivOf, latestBaseline:latestBaseline,
     results:results, changes:changes, cleanTwice:cleanTwice, cleanMax:cleanMax, workTempoInfo:workTempoInfo,
     workTempo:workTempo, stepFor:stepFor, reasonName:reasonName, previousResult:previousResult, suggest:suggest,
     approvedFor:approvedFor
