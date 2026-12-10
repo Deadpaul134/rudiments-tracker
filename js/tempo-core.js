@@ -67,15 +67,21 @@ function make(PLAN){
   function cleanTwice(x){ return x.rating === "clean" && !(x.why && x.why.length) && (+x.reps || 0) >= 2; }
   function undos(st, id){ return list(st, "u").filter(function(x){ return !id || x.rud === id; }); }
   function undoneSet(st){ var o = {}; list(st, "u").forEach(function(u){ if(u.targetId) o[u.targetId] = u; }); return o; }
-  // current clean max: the latest baseline, raised by any later block played clean twice (two 16-bar reps) and by an
-  // approved new-record raise ("שיא חדש") that was not undone. `until` (ISO) limits the records to a point in time.
+  // current clean max: the latest baseline, raised ONLY by clean results played later: a block played clean twice
+  // ("k", two 16-bar reps) or two clean 16-bar runs in a row at the same tempo ("r", the streak rule). An approved
+  // new-record raise ("שיא חדש") moves the WORKING tempo only; the max follows once that tempo is played clean twice.
+  // `until` (ISO) limits the records to a point in time.
   function cleanMax(st, id, until){
     var bs = baselines(st, id).filter(function(x){ return !until || String(x.date) <= String(until); });
     var b = bs.length ? bs[bs.length-1] : null; if(!b) return null;
-    var best = {bpm:b.bpm, date:b.date, src:"baseline"}, undone = undoneSet(st);
+    var best = {bpm:b.bpm, date:b.date, src:"baseline"};
     function ok(x){ return String(x.date) >= String(b.date) && (!until || String(x.date) <= String(until)); }
     results(st, id).forEach(function(x){ if(ok(x) && cleanTwice(x) && x.bpm > best.bpm) best = {bpm:x.bpm, date:x.date, src:"clean"}; });
-    changes(st, id).forEach(function(x){ if(ok(x) && x.record && x.approved && !undone[x._id] && +x.to > best.bpm) best = {bpm:+x.to, date:x.date, src:"record"}; });
+    var rs = runs(st, id).filter(ok);
+    for(var i = 1; i < rs.length; i++){
+      var a = rs[i-1], c = rs[i];
+      if(cleanRun(a) && cleanRun(c) && +a.bpm === +c.bpm && +c.bpm > best.bpm) best = {bpm:+c.bpm, date:c.date, src:"clean-runs"};
+    }
     return best;
   }
   // tempo events since the latest baseline, oldest first: changes (auto or approved, "t") and undos ("u")

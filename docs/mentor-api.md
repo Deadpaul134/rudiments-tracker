@@ -68,7 +68,7 @@ Fields are only ever added within a schema version; a breaking change bumps `sch
 | `rudiments` | per rudiment that has data or is in today's session (keys are plan ids such as `single`, `para`, `flam`): |
 | `…name`, `en`, `tier`, `subdivision` | plan metadata |
 | `…inTodaysSession` | one of today's core rudiments |
-| `…latestCleanMax` | `{bpm, date, source}` or `null` – latest baseline, raised only by a later block played clean twice (`source`: `baseline` / `clean-block`). Same rule as the app |
+| `…latestCleanMax` | `{bpm, date, source}` or `null` – latest baseline, raised only by clean results played later: a block played clean twice (`clean-block`) or two clean 16-bar runs in a row at the same tempo (`clean-runs`); `baseline` otherwise. An approved new-record raise («שיא חדש») moves the working tempo (`nextSuggestedTempo`) only, never the clean max. Same rule as the app |
 | `…legacyLatestClean` | latest clean max recorded by the older app for this rudiment's library exercises, `{bpm, date, subdivision, legacySub}` or `null`. Informational; the plan does not use it |
 | `…nextSuggestedTempo` | `{bpm, basis[, parent]}` – the tempo the app will use next. `basis`: `approved-change` (last tempo change Paul approved), `auto-change` (the app changed it by itself, hybrid rule), `undo` (Paul undid the last change), `clean-max` (clean max − 20), `parent` (parent rudiment's tempo − 10), `default` (60) |
 | `…cleanRunStreak` | `{runs, bpm}` – clean 16-bar runs in a row at one tempo since the last tempo change or undo (2 → raise) |

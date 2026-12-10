@@ -187,7 +187,7 @@ function approve(){
   var d = P.dec; if(!d || d.kind !== "raise" || !d.need || d.approved || !P.run) return;
   d.tId = S.approveDecision(d, P.run); d.approved = true; P.bpm = d.to; metro.setBpm(P.bpm);
   P.restHold = false; P.last = RT.now();
-  RT.toast("אושר: ממשיכים ב־" + d.to + " BPM");
+  RT.toast("אושר: עובדים ב־" + d.to + " · המקסימום הנקי יעלה אחרי פעמיים נקי");
   emit();
 }
 function dismiss(){ var d = P.dec; if(!d || !d.need || d.approved) return; d.dismissed = true; P.restHold = false; P.last = RT.now(); emit(); }
