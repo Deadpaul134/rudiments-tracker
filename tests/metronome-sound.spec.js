@@ -19,8 +19,6 @@ test.describe('metronome sound, volume and loud mode', () => {
     await expect(page.locator('#setVol')).toHaveValue('80');
     await expect(page.locator('#setVolVal')).toHaveText('80');
     await expect(page.locator('#setLoud')).not.toBeChecked();
-    await open(page, 'practice');
-    await expect(page.locator('#pSound')).toHaveValue('click');
   });
 
   test('old settings without metronome keys keep their values and gain the defaults', async ({ page }) => {
@@ -53,18 +51,6 @@ test.describe('metronome sound, volume and loud mode', () => {
     await expect(page.locator('#setVol')).toHaveValue('35');
     await expect(page.locator('#setLoud')).toBeChecked();
     expect(await rt(page, () => window.__rt.metro().log.filter((e) => e.ev === 'preview').length)).toBe(0);
-  });
-
-  test('practice-screen selector and settings stay in sync', async ({ page }) => {
-    await seed(page, { [K]: { __v: 2, custom: {}, entries: {} } });
-    await open(page, 'practice');
-    await page.selectOption('#pSound', 'woodblock');
-    expect((await saved(page)).metroSound).toBe('woodblock');
-    await page.click('a[data-route="settings"]');
-    await expect(page.locator('#metroSoundSeg [data-sound="woodblock"]')).toHaveClass(/on/);
-    await page.click('#metroSoundSeg [data-sound="beep"]');
-    await page.click('a[data-route="practice"]');
-    await expect(page.locator('#pSound')).toHaveValue('beep');
   });
 
   test('every sound renders without errors, accent louder than the beat, limiter keeps peaks below 0 dBFS', async ({ page }) => {
@@ -106,7 +92,7 @@ test.describe('metronome sound, volume and loud mode', () => {
     expect(silent).toBeLessThan(1e-4);
   });
 
-  test('live metronome with gap mode runs every sound without errors, settings change while playing', async ({ page }) => {
+  test('live metronome runs every sound without errors, settings change while playing (no gap mode any more)', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -114,9 +100,8 @@ test.describe('metronome sound, volume and loud mode', () => {
     await open(page, 'settings');
     const ok = await rt(page, async (SOUNDS) => {
       const RT = window.RT, m = RT.metro, wait = (ms) => new Promise((r) => setTimeout(r, ms));
-      m.setGap({ on: true, play: 3, mute: 1 });
       m.setBpm(300);
-      m.start({ countIn: 2, gap: true });
+      m.start({ countIn: 2 });
       for (const s of SOUNDS) {
         for (const loud of [false, true]) {
           Object.assign(RT.settings, { metroSound: s, metroLoud: loud, metroVolume: 100 });
@@ -126,10 +111,11 @@ test.describe('metronome sound, volume and loud mode', () => {
       }
       const running = m.ctx && m.ctx.state === 'running';
       m.stop();
-      return { running, bar: m.bar };
+      return { running, bar: m.bar, gap: typeof m.setGap };
     }, SOUNDS);
     expect(ok.running).toBe(true);
-    expect(ok.bar).toBeGreaterThan(3); // passed through at least one silent gap bar
+    expect(ok.bar).toBeGreaterThan(3);
+    expect(ok.gap).toBe('undefined'); // the interval / gap metronome was removed
     await page.click('#metroPreview');
     expect(await rt(page, () => window.__rt.metro().log.some((e) => e.ev === 'preview'))).toBe(true);
     expect(errors).toEqual([]);

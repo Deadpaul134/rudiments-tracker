@@ -30,9 +30,10 @@ test.describe('v1 migration and import', () => {
     const backup = JSON.parse(ls.backup);
     expect(JSON.parse(backup['rimon-rudiments-v1']).entries.flamL[0].clean).toBe(120);
 
-    // goal card reads the migrated data
-    await page.goto(page.url().replace(/#.*$/, '#progress'));
-    await expect(page.locator('.goal[data-goal="flamL"] .goal-foot')).toContainText('120');
+    // the rudiments screen shows the migrated measurement as history, not as a new baseline
+    await page.goto(page.url().replace(/#.*$/, '#rudiments'));
+    await expect(page.locator('.rrow[data-rud="flam"] small')).toContainText('היסטוריה');
+    await expect(page.locator('.rrow[data-rud="flam"] small')).toContainText('120');
 
     // second load: no migration toast again
     await page.reload();
@@ -51,13 +52,13 @@ test.describe('v1 migration and import', () => {
     expect(JSON.parse(pre).drag[0].clean).toBe(85);
   });
 
-  test('imports Paul\'s v1 export file (replace) – data, plan and routine override', async ({ page }) => {
+  test('imports Paul\'s v1 export file – every record arrives, and the October values stay history, not baseline', async ({ page }) => {
     await open(page, 'settings');
     await page.setInputFiles('#importFile', DATA_FILE);
     await expect(page.locator('#modal')).toBeVisible();
     await expect(page.locator('#modalBody')).toContainText('13');
-    await page.getByRole('button', { name: 'החלפה' }).click();
-    await expect(page.locator('#toast')).toContainText('הוחלפו');
+    await page.locator('#modal').getByRole('button', { name: 'ייבוא', exact: true }).click();
+    await expect(page.locator('#toast')).toContainText('מוזגו');
 
     const st = await rt(page, () => window.__rt.state());
     const n = Object.values(st.entries).reduce((a, x) => a + x.length, 0);
@@ -67,17 +68,14 @@ test.describe('v1 migration and import', () => {
     expect(st.entries.singleL[1].clean).toBe(120);
     const plan = await rt(page, () => window.__rt.plan());
     expect(plan.days['2026-10-16']).toBe(1);
-    expect(plan.routine2[2].bpm).toBe(110);
-
-    // goals reflect the corrected data; quarter-note hands are not compared
-    await page.goto(page.url().replace(/#.*$/, '#progress'));
-    await expect(page.locator('.goal[data-goal="flamL"] .goal-foot')).toContainText('120');
-    await expect(page.locator('.goal[data-goal="drag"] .goal-foot')).toContainText('90');
-    await expect(page.locator('.goal[data-goal="double8"] .goal-foot')).toContainText('165');
-    await expect(page.locator('#handBody')).toContainText('לא בר-השוואה');
-    // the corrected data must not trigger the old 17.10 data-fix banner
-    await page.goto(page.url().replace(/#.*$/, '#home'));
-    await expect(page.locator('#fixBar')).toBeHidden();
+    // no baseline is created from the old values
+    expect(await rt(page, () => window.RT.studio.list('b').length)).toBe(0);
+    await page.goto(page.url().replace(/#.*$/, '#rudiments'));
+    await page.click('.rrow[data-rud="double"]');
+    await expect(page.locator('#rDetail .hist')).toContainText('165');
+    await expect(page.locator('#rDetail .kv dd').first()).toHaveText('—');
+    await page.goto(page.url().replace(/#.*$/, '#today'));
+    await expect(page.locator('#tStartT')).toContainText('מבחן בסיס');
   });
 
   test('merge import does not duplicate entries', async ({ page }) => {
@@ -85,7 +83,7 @@ test.describe('v1 migration and import', () => {
     await seed(page, { [K]: JSON.parse(text).data });
     await open(page, 'settings');
     await page.setInputFiles('#importFile', DATA_FILE);
-    await page.getByRole('button', { name: 'מיזוג' }).click();
+    await page.locator('#modal').getByRole('button', { name: 'ייבוא', exact: true }).click();
     await expect(page.locator('#toast')).toContainText('מוזגו');
     const st = await rt(page, () => window.__rt.state());
     expect(Object.values(st.entries).reduce((a, x) => a + x.length, 0)).toBe(13);
@@ -97,19 +95,4 @@ test.describe('v1 migration and import', () => {
     await expect(page.locator('#toast')).toContainText('אינו קובץ נתונים תקין');
   });
 
-  test('offers the 17.10 data fix for the uncorrected v1 data', async ({ page }) => {
-    await seed(page, { [K]: { __v: 2, custom: {}, entries: {
-      single8: [{ date: '2026-10-16T13:12:57.743Z', clean: 225, hard: 235, broke: [], notes: '' }],
-      double8: [{ date: '2026-10-16T13:18:40.028Z', clean: 110, hard: 120, broke: [], notes: '' }],
-      drag: [{ date: '2026-10-16T13:34:42.760Z', clean: 70, hard: 80, broke: [], notes: '' }] } } });
-    await open(page);
-    await expect(page.locator('#fixBar')).toBeVisible();
-    await page.click('#fixApply');
-    const st = await rt(page, () => window.__rt.state());
-    expect(st.entries.double8.map(x => x.clean)).toEqual([165]);
-    expect(st.entries.d_acc2[0].clean).toBe(110);
-    expect(st.entries.drag.find(x => x.kind === 'work').work).toBe(70);
-    expect(st.entries.drag.find(x => x.clean).clean).toBe(90);
-    await expect(page.locator('#fixBar')).toBeHidden();
-  });
 });
