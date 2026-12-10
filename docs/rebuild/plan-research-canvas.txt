@@ -1,0 +1,339 @@
+<cursor_untrusted_data_1337 source="ReadCanvas">
+
+Canvas "תוכנית רודימנטים ל־12 חודשים" (https://cursor.com/canvas/store-f4aff6c9-ae56-4777-964a-f63371c45607/f7940b7d-f0a6-4918-bffc-0fe74d2a8867):
+
+import { Page, Section, Text, Callout, Metrics, Table, Rows, NumberedList, Steps, LineChart, LinkCards, TableOfContents, Properties } from "grok/canvas";
+
+export default function App() {
+  return (
+    <Page
+      lang="he"
+      width="wide"
+      title="תוכנית רודימנטים ל־12 חודשים: חצי שעה, 5 ימים בשבוע"
+      summary="מחקר קצר על שיטות מוכרות, מבחן בסיס, תבנית של 30 דקות, שלבי התקדמות ותחזית ריאלית (הערכות, לא הבטחות) עד הדרך לקרוואן."
+      sources={[
+        "https://pas.org/rudiments/",
+        "https://ae.vicfirth.com/education/40-essential-rudiments/",
+        "https://pandataps.com/drum-coach/guides/drum-rudiment-tempo-chart",
+        "https://www.danmans.com/post/how-to-practice-drum-rudiments-with-control",
+        "https://drumsector.com/how-to-play-rudiments-with-a-metronome/",
+        "https://bradallendrums.com/how-to-practice-stick-control-by-george-lawrence-stone/",
+        "https://drumspy.com/lessons/single-stroke-roll/",
+        "https://drumfaster.com/drummer-health/wrist-pain-tendonitis/",
+        "https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2014.00646/full",
+      ]}
+    >
+      <Text>
+        פול, זו תוכנית שבנויה על מה שמורים וספרים מוכרים אומרים, ועל טבלת רמות שפורסמה באתר מסחרי (לא תקן רשמי). כל מספר שאינו ממקור מסומן כאן כהערכה שלי. מה שבאמת קובע זה המבחן הראשון שלך, כי אני לא יודע מאיפה אתה מתחיל.
+      </Text>
+
+      <Metrics
+        metrics={[
+          { value: "2.5 שעות", label: "בשבוע", detail: "30 דקות × 5 ימים" },
+          { value: "≈32 שעות", label: "אחרי 3 חודשים", detail: "13 שבועות" },
+          { value: "≈65 שעות", label: "אחרי 6 חודשים", detail: "26 שבועות" },
+          { value: "≈130 שעות", label: "אחרי 12 חודשים", detail: "52 שבועות" },
+        ]}
+      />
+
+      <Callout lead="התשובה הקצרה">
+        עם 30 דקות ב־5 ימים, בערך 10 דקות מכל אימון הן עבודה על הרודימנטים עצמם. זה מספיק כדי להגיע בתוך שנה לרמה של "חובבן נוח" בסינגלים, דאבלים ופרדידלים, ואולי לתחילת הרמה המתקדמת אם אתה כבר מתחיל מרמה בינונית. זו הערכה שלי, לא תוצאה מוכחת. באזור 160 עד 180 BPM בשש־עשרות הטכניקה צריכה להשתנות, ולכן שם ההתקדמות מאטה.
+      </Callout>
+
+      <TableOfContents
+        items={[
+          { label: "מה השיטות והמחקר אומרים", id: "methods" },
+          { label: "שלב 0: מבחן בסיס", id: "baseline" },
+          { label: "תבנית אימון של 30 דקות", id: "template" },
+          { label: "סבב 5 הימים", id: "week" },
+          { label: "תוכנית 12 חודשים בארבעה שלבים", id: "phases" },
+          { label: "איך מעלים טמפו ומתי לא", id: "tempo" },
+          { label: "תחזית ריאלית", id: "projection" },
+          { label: "הדרך לקרוואן", id: "caravan" },
+          { label: "תיעוד במעקב הרודימנטים", id: "logging" },
+          { label: "מקורות", id: "sources" },
+        ]}
+      />
+
+      <Section heading="מה השיטות והמחקר אומרים" id="methods">
+        <Rows
+          rows={[
+            {
+              title: "ה־40 של PAS וסדר הלימוד",
+              detail: "רשימת ה־40 היא הסטנדרט המקובל, והמלצת PAS היא לתרגל כל רודימנט פתוח (איטי) לסגור (מהיר) ושוב לפתוח. ל־Vic Firth יש סדר לימוד של ארבע קבוצות (Tier) שמתחיל מהבסיס: Single Stroke Roll, Multiple Bounce Roll, Double Stroke Roll, Single Paradiddle, Flam ו־Drag. אני בונה את השלבים לפי הסדר הזה.",
+              meta: "PAS, Vic Firth",
+            },
+            {
+              title: "תרגול איטי ורפוי",
+              detail: "הקצב השימושי הוא זה שבו כל מכה שווה ורפויה, לא המהיר ביותר שאפשר לשרוד. מעלים בצעדים קטנים של 3 עד 5 BPM, ואם נהיה מתוח חוזרים לקצב הנוח האחרון. זה לא נסיגה.",
+              meta: "Dan Lefler",
+            },
+            {
+              title: "ריבאונד ו־Stick Control (George Lawrence Stone)",
+              detail: "מתחילים בגריפ רפוי מאוד ומשחררים את המקל לקפוץ כמו כדור: חצי מכה (בערך 15 עד 23 ס״מ), מכה מלאה, ואז טאפ נמוך (בערך 8 עד 13 ס״מ). הספר מומלץ לתרגל בקצב איטי, כ־60 עד 80 BPM בשמיניות, ולפי המורה הזה זה תרגיל בקואורדינציה וכוח, לא בתרגיל מהירות.",
+              meta: "Brad Allen",
+            },
+            {
+              title: "מילר וגלדסטון",
+              detail: "טכניקת מילר משתמשת בתנועת צליפה, כך שגם התנועה כלפי מעלה עוזרת ליצור מכה, וזה מחסך מאמץ במהירות ובאקצנטים. היא לא פשוטה, אז אני מכניס אותה רק בשלב 2, אחרי שהריבאונד הבסיסי יציב. את טכניקת Gladstone לא בדקתי במקור כתוב, ולכן כדאי לראות אותה אצל מורה.",
+              meta: "Kickstart Your Drumming",
+            },
+            {
+              title: "Joe Morello ו־Dahlgren & Fine",
+              detail: "Master Studies של Morello צמח מהלימודים שלו עם Stone, והוא עוסק בשליטה, בטאפים ובאקצנטים. את Dahlgren & Fine (4-Way Coordination) לא בדקתי במקור בסבב הזה, והוא קשור יותר לקואורדינציה מאשר לרודימנטים עצמם, אז זה אופציונלי.",
+              meta: "Modern Drummer",
+            },
+            {
+              title: "Tommy Igoe: Great Hands for a Lifetime",
+              detail: "ה־Lifetime Warmup משרשר רודימנטים באמצעות דאבל סטרוק רול, ומשמש גם כבדיקה של היכולת הטכנית של הידיים. הביקורת אומרת שהוא לא לשיעור ראשון, ושהוא מצפה שתכיר כבר קריאה ותתי־חלוקות. מתאים לשלב 3 ו־4.",
+              meta: "Benjamin Waterson",
+            },
+            {
+              title: "Rudimental Ritual (Alan Dawson)",
+              detail: "שרשרת קלאסית של רודימנטים לתרגול רציף, ויש לה גרסה איטית בסרטון. הכרתי רק את הכותרת והתיאור, לא פתחתי את הספר, אז זה רעיון לשלבים מאוחרים.",
+              meta: "YouTube",
+            },
+            {
+              title: "תרגול מכוון ומחקר",
+              detail: "מטא־אנליזה של 13 מחקרים (788 משתתפים) מצאה קשר חזק, r = 0.61, בין כמות תרגול ממוקד לבין הישג מוזיקלי. זה אומר שהתרגול חשוב מאוד, אבל לא מבטיח מספר BPM קבוע לכל שעה, ויש הבדלים בין אנשים.",
+              meta: "Frontiers in Psychology",
+            },
+            {
+              title: "שינה, מנוחה ופציעות",
+              detail: "מחקרים על משימות אצבעות מראים שהלמידה ממשיכה להתקבע שעות אחרי התרגול, אבל חוקרים עדיין חלוקים אם שינה משפרת או רק מייצבת. מצד הפציעות: כאב שלא עובר עד הבוקר, או נימול ועקצוץ באצבעות, הם סימן לעצור ולפנות לרופא. חימום של 5 דקות בחצי מהירות, יום מנוחה בשבוע והעלאת עומס של כ־20% בשבוע לכל היותר.",
+              meta: "PNAS, PMC, Drum Faster",
+            },
+          ]}
+        />
+      </Section>
+
+      <Section heading="שלב 0: מבחן בסיס" id="baseline">
+        <Text>
+          לפני שמתחילים, לוקחים שני אימונים ובודקים איפה אתה עומד. הרעיון: לדעת מה הקצב הנקי המרבי שלך בכל רודימנט, ולא מה אתה מצליח לשרוד פעם אחת. את כל הרודימנטים מודדים בשש־עשרות, חוץ מפלאם שנמדד בשמיניות.
+        </Text>
+        <Table
+          columns={["רודימנט", "חלוקה", "איך בודקים"]}
+          rows={[
+            ["Single Stroke Roll", "שש־עשרות", "מתחילים ב־60 BPM, עולים ב־10 עד שנהיה קשה, ואז ב־5"],
+            ["Double Stroke Open Roll", "שש־עשרות", "אותו סולם, התחלה ב־50 BPM"],
+            ["Single Paradiddle", "שש־עשרות", "אותו סולם, התחלה ב־60 BPM"],
+            ["Flam", "שמיניות", "התחלה ב־60 BPM, עולים ב־5"],
+            ["יד חלשה מובילה", "שש־עשרות", "סינגלים ופרדידל שמתחילים בשמאל (אם אתה ימני)"],
+          ]}
+        />
+        <Text>
+          בכל קצב מנגנים 8 תיבות. כשמגיעים לקצב שבו זה עדיין נקי, מנגנים 16 תיבות פעמיים ברציפות. אם שתי הפעמים עוברות, הקצב נרשם כמקסימום הנקי שלך. את ה־16 תיבות ושתי הפעמים לקחתי ממקור שמגדיר כך כלל קידום, וה־8 תיבות בסולם הן התאמה שלי כדי לחסוך זמן.
+        </Text>
+        <Text>
+          מה נחשב נקי ורפוי? אפשר להקליט את עצמך בטלפון (אודיו ווידאו) ולבדוק:
+        </Text>
+        <NumberedList
+          items={[
+            "שתי הידיים באותו עוצמה, והמכות מרווחות שווה. אפשר לשמוע את ההבדל, והוא בולט במיוחד ביד החלשה.",
+            "גובה המקל זהה בשתי הידיים, והדאבלים לא הופכים לשתי מכות נפרדות או למכה שנייה חלשה.",
+            "אין מתח בכתפיים, בשורש היד ובאמה, ואין לחיצה על המקל. אם הכתפיים עולות, זה סימן שעברת את הקצב.",
+            "מתאוששים מטעות קטנה בלי לעצור. עצירה לאיפוס שוברת את הרצף.",
+            "אחרי ה־16 תיבות ידך עדיין רפויה, ולא הגעת לסוף על הכוח.",
+          ]}
+        />
+      </Section>
+
+      <Section heading="תבנית אימון של 30 דקות" id="template">
+        <Table
+          columns={["בלוק", "דקות", "מה עושים", "למה"]}
+          rows={[
+            ["חימום", "5", "סינגלים ודאבלים בחצי מהקצב הנקי שלך, רפוי לגמרי", "חימום של חמש דקות בחצי מהירות מוריד סיכון לפציעה (Drum Faster)"],
+            ["טכניקה", "5", "סוג מכה אחד: חצי מכה, מכה מלאה וטאפ מתוך Stick Control, בקצב איטי. מצלמים או מסתכלים במראה", "הריבאונד והגובה הם הבסיס למהירות (Brad Allen)"],
+            ["רודימנטים מרכזיים", "10", "שני רודימנטים של היום, 5 דקות כל אחד, בקצב המקסימום הנקי פחות 20 BPM ועולים בצעדים קטנים", "זו נקודת ההתחלה שגם מעקב הרודימנטים שלך מציע כברירת מחדל"],
+            ["סולם וסיבולת", "5", "סינגלים או דאבלים בסולם: עולים 5 BPM אחרי כ־90 שניות נקיות, ובסוף יורדים 20 עד 30 BPM וחוזרים לשלוט", "הירידה היא מבחן שליטה ובודקת שלא התקנת מתח (Drumspy, Panda Taps)"],
+            ["יישום", "3", "הרודימנט של היום סביב התופים, למשל סינגלים כמילוי בטומים או פלאם על הסנר מעל גרוב. אין תופים בבית? שורה אחת על הפד עם רגליים, או בחדר תרגול ברימון", "מעבירים את היד לחיים המוזיקליים"],
+            ["קירור", "2", "סינגלים איטיים ורפויים, 30 שניות מתיחה לכל כיוון של שורש היד, ורישום מהיר במעקב", "מתיחות עדינות אחרי הנגינה (Drum Faster)"],
+          ]}
+          align={["start", "end", "start", "start"]}
+        />
+      </Section>
+
+      <Section heading="סבב 5 הימים" id="week">
+        <Text>
+          הימים לא חייבים להיות רצופים, ובגלל המשמרות שלך אפשר לסדר אותם לפי הלו"ז. חשוב רק שיהיו שני ימי מנוחה בשבוע.
+        </Text>
+        <Table
+          columns={["יום", "מיקוד", "רודימנטים מרכזיים", "יישום"]}
+          rows={[
+            ["1", "סינגלים ופרדידלים", "Single Stroke Roll, Single Paradiddle", "סינגלים בטומים כמילוי"],
+            ["2", "דאבלים ורולים", "Double Stroke Roll, Multiple Bounce Roll, אחר כך 5/9 Stroke Roll", "דאבלים על הסנר, רול קצר לפני קראש"],
+            ["3", "פלאמים", "Flam, ואז Flam Tap ו־Flam Accent", "פלאם על הסנר מעל גרוב"],
+            ["4", "שליטה ודינמיקה", "Stick Control: אקצנטים וטאפים בגבהים שונים, יד חלשה מובילה", "גרוב שקט ואחר כך חזק, בלי לשנות את הקצב"],
+            ["5", "שרשור ובדיקה", "ערבוב רודימנטים בשרשרת, ובדיקה מהירה של רודימנט אחד מהבסיס", "מילוי של 4 תיבות שמשלב כמה רודימנטים"],
+          ]}
+        />
+      </Section>
+
+      <Section heading="תוכנית 12 חודשים בארבעה שלבים" id="phases">
+        <Text>
+          ב־2.5 שעות בשבוע לא ילמדו את כל ה־40 לרמה גבוהה. נגן תופים צריך בדרך כלל אוצר מילים רחב בקצבים בינוניים (כך אומר גם אחד המקורות), ולכן הרודימנטים של Tier 1 ו־2 ילכו לרמה גבוהה, וה־Tier 3 ו־4 יילמדו לאט יותר, בקצבים נמוכים.
+        </Text>
+        <Table
+          columns={["שלב", "חודשים", "מוסיפים", "יעד שליטה", "מעבר לשלב הבא"]}
+          rows={[
+            ["1: בסיס", "1–3", "Tier 1: Single Stroke Roll, Multiple Bounce Roll, Double Stroke Roll, Single Paradiddle, Flam, Drag. ריבאונד ורפיון", "סינגלים ופרדידל נקיים, דאבלים שווים, יד חלשה לא נשארת מאחור", "מקסימום נקי עלה בכ־10 עד 15 BPM ושתי הידיים שוות"],
+            ["2: הרחבה", "4–6", "Tier 2: Single Stroke Four ו־Seven, Double ו־Triple Paradiddle, Paradiddle-Diddle, 5/7/9 Stroke Roll, Flam Tap, Flam Accent, Lesson 25, Single Drag Tap. מתחילים מילר וגבהי אקצנט", "אקצנטים נשמעים שונים מטאפים, גם בקצבים בינוניים", "ארבעה שבועות רצופים בלי פגיעה באיכות"],
+            ["3: עומק", "7–9", "בחירה מ־Tier 3: 6 Stroke Roll, 13/15/17 Stroke Roll, Single Dragadiddle, Flammed Mill, Swiss Army Triplet, Flamacue. שרשראות בסגנון Lifetime Warmup, ו־Morello", "שרשרת של 3 עד 4 רודימנטים בלי עצירה", "מסוגל להחזיק 16 תיבות נקיות בקצב היעד"],
+            ["4: שילוב", "10–12", "דגימה איטית מ־Tier 4: Triple Stroke Roll, Flam Paradiddle, Pataflafla, Ratamacues. עיקר הזמן ליישום בתופים ובקרוואן", "רודימנטים שנשמעים כמוזיקה על הסט", "בדיקה חוזרת של מבחן הבסיס"],
+          ]}
+        />
+      </Section>
+
+      <Section heading="איך מעלים טמפו ומתי לא" id="tempo">
+        <Steps
+          steps={[
+            { title: "מגדירים נקי לפני שמנגנים", detail: "משתמשים באותה רשימה של מבחן הבסיס. מקור אחד מציע לספור כמעבר רק אם לפחות 90% מהמכות נופלות בחלון של 25 אלפיות שנייה מהרשת. בלי אפליקציה זה לא נמדד ביד, אז אנחנו מסתפקים באוזן ובהקלטה." },
+            { title: "שתי חזרות רצופות", detail: "16 תיבות נקיות פעמיים ברציפות באותו קצב. חזרה אחת יכולה להיות מזל." },
+            { title: "גודל הצעד", detail: "רחוק מהתקרה שלך מעלים ב־8 עד 10 BPM, בטווח של כ־20 BPM מהתקרה ב־4, ובסביבתה ב־2. מקור נוסף ממליץ על 5 BPM אחרי 60 קליקים שווים." },
+            { title: "יורדים בהתאם", detail: "בין 80% ל־90% נשארים באותו קצב וחוזרים. מתחת ל־80% יורדים. בסוף אימון בקצב גבוה יורדים 20 עד 30 BPM ומנגנים נקי יותר." },
+          ]}
+        />
+        <Text>
+          מתי לא עולים? כשהחוקים האלה מופרים, נשארים באותו קצב או יורדים:
+        </Text>
+        <NumberedList
+          items={[
+            "יש מתח: כתפיים עולות, לחיצה על המקל, או שהידיים כבדות. מסיימים את הסשן כשזה קורה (Drumspy).",
+            "יד אחת חלשה, מאוחרת או שקטה יותר, או שהמכה השנייה בדאבל נחלשת.",
+            "צריך לעצור ולאפס כדי להמשיך. נשארים בקצב עד שזה נפסק.",
+            "יש כאב שלא עובר עד הבוקר, או נימול ועקצוץ באצבעות. מפסיקים ופונים לרופא (Drum Faster). זה לא תחליף לייעוץ רפואי.",
+            "זה האזור שבו השליטה עוברת בהדרגה לאצבעות, והנקודה האישית משתנה (אצל חלק זה קרוב ל־140 ואצל אחרים מעל 190). לא קופצים לשם בלי עבודה איטית.",
+          ]}
+        />
+      </Section>
+
+      <Section heading="תחזית ריאלית" id="projection">
+        <Callout tone="warning" lead="זו הערכה שלי">
+          לא מצאתי מחקר שמתרגם שעות תרגול לקצב ב־BPM. הטווחים כאן מבוססים על טבלת רמות מאתר מסחרי (Panda Taps, "לא תקן רשמי") ועל כללי הצעדים שלמעלה, ואני התאמתי אותם ל־2.5 שעות בשבוע. ההבדלים בין אנשים גדולים: גריפ, משטח תרגול, משקל מקלות והניסיון הקודם שלך משנים הרבה. אחרי מבחן הבסיס נשייך אותך לשורה המתאימה ונעדכן.
+        </Callout>
+
+        <Section heading="נקודת פתיחה א: רמת שנה ראשונה">
+          <Text>
+            הפתיחה לפי המקור: סינגלים 80 עד 100, דאבלים 60 עד 80, פרדידל 80 עד 100 BPM בשש־עשרות.
+          </Text>
+          <Table
+            columns={["אחרי", "Single Stroke Roll", "Double Stroke Roll", "Single Paradiddle"]}
+            rows={[
+              ["חודש", "85–100", "65–80", "85–100"],
+              ["3 חודשים", "100–115", "80–95", "100–115"],
+              ["6 חודשים", "110–130", "90–105", "110–125"],
+              ["12 חודשים", "120–140", "100–120", "120–140"],
+            ]}
+          />
+        </Section>
+
+        <Section heading="נקודת פתיחה ב: חובבן נוח">
+          <Text>
+            הפתיחה לפי המקור: סינגלים 110 עד 140, דאבלים 90 עד 115, פרדידל 110 עד 135 BPM בשש־עשרות.
+          </Text>
+          <Table
+            columns={["אחרי", "Single Stroke Roll", "Double Stroke Roll", "Single Paradiddle"]}
+            rows={[
+              ["חודש", "110–140", "90–115", "110–135"],
+              ["3 חודשים", "120–145", "100–120", "120–140"],
+              ["6 חודשים", "130–155", "105–130", "130–150"],
+              ["12 חודשים", "140–165", "115–145", "140–160"],
+            ]}
+          />
+          <Text>
+            באזור 160 עד 180 מתקרבים לנקודה שבה המעבר לשליטה באצבעות הופך להכרחי, ולכן שם הקצב מתקדם לאט יותר.
+          </Text>
+        </Section>
+
+        <LineChart
+          points={[
+            { label: "0", value: 90 },
+            { label: "1", value: 93 },
+            { label: "3", value: 108 },
+            { label: "6", value: 120 },
+            { label: "12", value: 130 },
+          ]}
+          lines={[
+            { label: "Double Stroke Roll", values: [70, 73, 88, 98, 110] },
+            { label: "Single Paradiddle", values: [90, 93, 108, 118, 130] },
+          ]}
+          labels={["Single Stroke Roll"]}
+          ceiling={150}
+          floor={50}
+          unit=" BPM"
+        />
+        <Text>
+          הגרף מציג אמצע טווח בנקודת פתיחה א, לפי חודשים (0, 1, 3, 6, 12). הפלאם (שמיניות): לפי אותה טבלה רמת הביניים היא סביב 100 BPM, ויעד של 12 חודשים סביב 80 עד 100 הוא הערכה מתונה שלי.
+        </Text>
+      </Section>
+
+      <Section heading="הדרך לקרוואן" id="caravan">
+        <Text>
+          הקרוואן הוא יעד, לא אימון נפרד. המקורות שמצאתי מדברים על כך בקצרה:
+        </Text>
+        <Rows
+          rows={[
+            {
+              title: "סגנון ורמה",
+              detail: "מורה לג'אז מציע דפוסי קרוואן בסיסיים, מתאימים למתחילים ולבינוניים, בהשראת Art Blakey, John Riley, Stanton Moore, Shannon Powell ו־Peter Erskine. הוא מציין קיק והיי־האט בפעימות רבע, ושינויים בשמאל בין תופים וקרוס־סטיק. את התווים עצמם לא יכולתי לקרוא כי הם תמונות.",
+              meta: "Jon McCaslin",
+            },
+            {
+              title: "טמפו של גרסת Whiplash",
+              detail: "בטאב של Songsterr לגרסה הזו מסומן רבע = 142. אם מתכוונים לשש־עשרות רצופות בקצב כזה, זה כ־568 מכות בדקה, ולפי הטבלאות לעיל זה בערך הרמה שבין חובבן נוח למתקדם. לא בדקתי את כל התמלול ולא את הסולו עצמו.",
+              meta: "Songsterr",
+            },
+          ]}
+        />
+        <Text>
+          מה זה אומר עבורך, כפרשנות שלי ולא כמקור: צריך סינגלים ודאבלים שווים, תנועה מהירה בין הטומים עם שליטה בדינמיקה, ופלאם ואקצנטים נקיים. לפי התוכנית: בחודש 6 מנסים את הדפוס הבסיסי בקצב איטי עם מטרונום, ובחודש 12 מתקרבים לסינגלים נקיים בסביבות 140, אם התחלת מנקודה ב או התקדמת טוב.
+        </Text>
+      </Section>
+
+      <Section heading="תיעוד במעקב הרודימנטים" id="logging">
+        <Text>
+          עיינתי בדף המעקב שלך (ולא בקוד שלו). ראיתי דירוג נקי, סביר ונשבר, שמירה של מקסימום נקי, ברירת מחדל של המקסימום הנקי האחרון פחות 20, ויעד שבועי שמוצג מתוך 7 ימים.
+        </Text>
+        <NumberedList
+          items={[
+            "נקי נותנים רק אם עמדת בכל הקריטריונים של מבחן הבסיס. סביר שווה לאזור 80 עד 90% שבו נשארים. נשבר שווה לירידה.",
+            "שומרים מקסימום נקי רק אחרי שתי חזרות רצופות של 16 תיבות, ובמיוחד ביום 5 של כל שבוע.",
+            "כותבים את החלוקה ליד כל קצב. שם שמראה 118 בלי חלוקה לא אומר כלום אחרי שלושה שבועות. אני מציע אחידות: שש־עשרות לרולים ופרדידלים, שמיניות לפלאמים ודראגים. לא ראיתי שדה לחלוקה, אז אם הוא חסר אפשר לכתוב בהערה.",
+            "בהערה חופשית (אם יש) כותבים סיבת עצירה: מתח, יד חלשה, או כאב. כך רואים דפוסים אחרי חודש.",
+            "במעקב מוצג יעד של 7 ימי תרגול בשבוע, והתוכנית היא 5 ימים. כדאי להתאים את היעד כדי שלא תרגיש שהחמצת.",
+            "סיכום חודשי: משווים לטבלת התחזית. אם אין התקדמות במשך 3 עד 4 שבועות, לא מנסים חזק יותר אלא בודקים טכניקה: מתח, גובה, ריבאונד.",
+          ]}
+        />
+        <Text>
+          אם תרצה שינוי במעקב עצמו, כמו שדה לחלוקה או דירוג מתח, אני יכול להעביר בקשה לליאו. אני לא משנה קוד בעצמי.
+        </Text>
+      </Section>
+
+      <Section heading="מקורות" id="sources">
+        <LinkCards
+          links={[
+            { title: "International Drum Rudiments, PAS", site: "pas.org", href: "https://pas.org/rudiments/" },
+            { title: "40 Essential Rudiments, Vic Firth (Tiers של Dr. Wooton)", site: "ae.vicfirth.com", href: "https://ae.vicfirth.com/education/40-essential-rudiments/" },
+            { title: "Drum Rudiment Tempo Chart: BPM for All 40 (אתר מסחרי, לא תקן)", site: "pandataps.com", href: "https://pandataps.com/drum-coach/guides/drum-rudiment-tempo-chart" },
+            { title: "How to Practice Drum Rudiments With Control", site: "danmans.com", href: "https://www.danmans.com/post/how-to-practice-drum-rudiments-with-control" },
+            { title: "How to Play Rudiments with a Metronome", site: "drumsector.com", href: "https://drumsector.com/how-to-play-rudiments-with-a-metronome/" },
+            { title: "How To Practice Stick Control by George Lawrence Stone", site: "bradallendrums.com", href: "https://bradallendrums.com/how-to-practice-stick-control-by-george-lawrence-stone/" },
+            { title: "Single Stroke Roll: Interactive Drum Lesson", site: "drumspy.com", href: "https://drumspy.com/lessons/single-stroke-roll/" },
+            { title: "Drummer's wrist: Tendonitis, RSI and how to avoid it", site: "drumfaster.com", href: "https://drumfaster.com/drummer-health/wrist-pain-tendonitis/" },
+            { title: "Beginner's Guide To The Moeller Technique", site: "kickstartyourdrumming.com", href: "https://www.kickstartyourdrumming.com/moeller-technique/" },
+            { title: "Deliberate practice and musical achievement: a meta-analysis", site: "frontiersin.org", href: "https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2014.00646/full" },
+            { title: "Sleep forms memory for finger skills", site: "pnas.org", href: "https://www.pnas.org/doi/10.1073/pnas.182178199" },
+            { title: "The Role of Sleep in Motor Sequence Consolidation", site: "pmc.ncbi.nlm.nih.gov", href: "https://pmc.ncbi.nlm.nih.gov/articles/PMC4412892/" },
+            { title: "Review: Great Hands for a Lifetime", site: "benjaminwaterson.com", href: "https://www.benjaminwaterson.com/blog/review-great-hands-for-a-lifetime/" },
+            { title: "Master Studies II, Joe Morello", site: "moderndrummer.com", href: "https://www.moderndrummer.com/article/master-studies-ii-control-studies-accents-on-the-last-note-and-first-and-middle-notes-of-the-triplet/" },
+            { title: "Caravan Drum Patterns, Jon McCaslin", site: "jonmccaslinjazzdrummer.blogspot.com", href: "http://jonmccaslinjazzdrummer.blogspot.com/2009/09/caravan-drum-patterns.html" },
+            { title: "Caravan (Whiplash) drum tab", site: "songsterr.com", href: "https://www.songsterr.com/a/wsa/whiplash-caravan-duke-ellington-drum-tab-s5958768" },
+          ]}
+        />
+      </Section>
+    </Page>
+  );
+}
+
+
+</cursor_untrusted_data_1337>
