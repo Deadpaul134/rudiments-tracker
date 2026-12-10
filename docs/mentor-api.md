@@ -56,11 +56,11 @@ Fields are only ever added within a schema version; a breaking change bumps `sch
 | `timeZone` | `"Asia/Jerusalem"` – the zone used for every `day` / `date` key |
 | `account.name` | display name from the Google account (no email, no id) |
 | `account.memberSince` | ISO time the account first synced |
-| `account.recordCounts` | live record counts: `baselines`, `blockResults`, `tempoChanges`, `workouts` (Tempo Studio) and `legacyEntries`, `legacySessions`, `legacyPracticeDays` (older app) |
+| `account.recordCounts` | live record counts: `baselines`, `blockResults`, `tempoChanges`, `workouts` (Tempo Studio), `runs`, `handMax`, `undos`, `skips`, `blockCompletions`, `stageRecords` (adaptive plan) and `legacyEntries`, `legacySessions`, `legacyPracticeDays` (older app) |
 | `window` | `{since, until, days}` actually used (inclusive) |
 | `plan.started` / `plan.planStart` | whether a baseline test exists; date of the first one |
 | `plan.planMonth` | month 1–12 of the 12-month plan |
-| `plan.stage` | `{n, name, months, goal, exit}` – stage 1–4 (3 months each from the first baseline) |
+| `plan.stage` | `{n, name, months, goal, exit}` – stage 1–4. **Performance based** since the adaptive plan: 1 + the stage advances Paul approved (`adaptive.stageAdvance`); `months` is the plan's nominal range only |
 | `plan.rotationDay` | `{day, focus, technique, apply, coreRudiments}` – today's 5-day rotation slot (advances by completed sessions) and its two core rudiments (day 5's weekly "check" resolved to the actual rudiment) |
 | `plan.completedWorkouts` | number of completed Tempo Studio sessions |
 | `weeklyGoal` | `{daysTarget: 5, daysPracticedThisWeek, weekStart, weekEnd, days: [{date, practiced}]}` – Sunday–Saturday; a day counts when a session was completed or the older app marked it practised |
@@ -68,9 +68,11 @@ Fields are only ever added within a schema version; a breaking change bumps `sch
 | `rudiments` | per rudiment that has data or is in today's session (keys are plan ids such as `single`, `para`, `flam`): |
 | `…name`, `en`, `tier`, `subdivision` | plan metadata |
 | `…inTodaysSession` | one of today's core rudiments |
-| `…latestCleanMax` | `{bpm, date, source}` or `null` – latest baseline, raised only by a later block played clean twice (`source`: `baseline` / `clean-block`). Same rule as the app |
+| `…latestCleanMax` | `{bpm, date, source}` or `null` – latest baseline, raised only by clean results played later: a block played clean twice (`clean-block`) or two clean 16-bar runs in a row at the same tempo (`clean-runs`); `baseline` otherwise. An approved new-record raise («שיא חדש») moves the working tempo (`nextSuggestedTempo`) only, never the clean max. Same rule as the app |
 | `…legacyLatestClean` | latest clean max recorded by the older app for this rudiment's library exercises, `{bpm, date, subdivision, legacySub}` or `null`. Informational; the plan does not use it |
-| `…nextSuggestedTempo` | `{bpm, basis[, parent]}` – the tempo the app will use next. `basis`: `approved-change` (last tempo change Paul approved), `clean-max` (clean max − 20), `parent` (parent rudiment's tempo − 10), `default` (60) |
+| `…nextSuggestedTempo` | `{bpm, basis[, parent]}` – the tempo the app will use next. `basis`: `approved-change` (last tempo change Paul approved), `auto-change` (the app changed it by itself, hybrid rule), `undo` (Paul undid the last change), `clean-max` (clean max − 20), `parent` (parent rudiment's tempo − 10), `default` (60) |
+| `…cleanRunStreak` | `{runs, bpm}` – clean 16-bar runs in a row at one tempo since the last tempo change or undo (2 → raise) |
+| `…lastDecision` | the hybrid rule applied to the latest run: `{kind, auto, needsApproval, from, to, text, basedOnDate}` – `kind` `raise`/`down`/`stay`/`stop`; `needsApproval` `jump` (step of 8) or `record` (above clean max) or null |
 | `…lastSuggestion` | what the app's raise rule says about the latest rated block: `{kind, from, to, text, basedOnDate, approved}` – `kind`: `raise` / `down` / `stay` / `stop`; `approved` is whether Paul accepted a raise/down (null for stay/stop). Suggestions never change a tempo by themselves |
 | `tempoHistory` | `{key: [item…]}` oldest first, within the window. `key` is a plan rudiment id, or `legacy:<exerciseId>` for an older-app exercise that belongs to no plan rudiment |
 | item `date`, `day`, `bpm`, `subdivision` | when, calendar day, tempo, subdivision (`null` when unknown) |
@@ -78,7 +80,23 @@ Fields are only ever added within a schema version; a breaking change bumps `sch
 | item `source` | `studio` (Tempo Studio records) or `legacy` (older app entries) |
 | item `kind` | `baseline`, `block` (rated session block, with `reps`, `cleanTwice`, `block`, `sessionId`, optional `ladder: {base, top}`), `tempo-change` (approved, with `change` raise/down and `from`), `legacy-clean` (clean-max measurement, with `hard`, `breakBpm`, `brokeAt`, `notes`, `legacySub`), `legacy-work` (working tempo, with `rating`, `notes`, `legacySub`) |
 | `recentSessions` | newest first, within the window. Tempo Studio: `{source: "studio", id, date, day, endedAt, done, minutes, rotationDay, stage, blocks: [{date, block, part, rudiment, bpm, subdivision, rating, reasons, reasonNames, reps}]}` (`workoutRecord: false` when blocks exist but the session record never arrived). Older app: `{source: "legacy", id, date, day, ts, minutes, kind, steps, notes}` |
+| `adaptive` | the adaptive plan (direction C, "hybrid"), see below |
 | `practiceDays` | `[{date, sources, countsTowardWeeklyGoal}]` oldest first, within the window. `sources`: `studio-workout`, `legacy-day`, `legacy-session` |
+
+### `adaptive` (added within schemaVersion 1)
+
+| Field | Description |
+|---|---|
+| `mode` | `"hybrid"` |
+| `todaysSession` | the session the app builds right now: `{minutes: 30, rudimentPoolMinutes: 20, leader, dropped, blocks: [{key, kind, title, rudiment, label, minutes, bpm, subdivision, score, chips, why, tempoBasis, statusToday}]}`. `kind`: `warmup` (4 min), `technique` (3), `rudiment` (by need), `cooldown` (3). `why` is the Hebrew line shown on Today; `chips` e.g. `הכי חלש`, `פער ידיים`; `statusToday`: `completed`, `completed-manual`, `skipped` or null |
+| `stageAdvance` | `{stage, since, lastStage, criteria: {rudiments: [{rudiment, baseline, cleanMax, gain, target, met}], hands: {gap, max, source, met}, timeInStage: {days, minDays, met}}, allMet, suggestNow, deferredUntil, history}` – stage 1 ends when single/double/para each gained ≥ 10 BPM of clean max, the hand gap is ≤ 5 and 21 days passed; the move needs Paul's approval |
+| `cleanRunStreaks` | `{rudiment: {runs, bpm}}` |
+| `handMax` | `{R, L, gap, gapSource}` – per-hand max of single stroke (`{bpm, date}`), gap from per-hand max (`hands`) or single − weak-hand clean max (`weak`) |
+| `tempoChanges` | window: `[{id, date, rudiment, from, to, kind, auto, approved, newRecord, reason, basedOn, undone}]` – `auto: true` = applied by itself (raise of 2/4 within clean max, every drop) |
+| `undos` | window: `[{date, rudiment, targetId, revertsTo}]` – an undo is a new record; the change stays |
+| `runs` | window: `[{date, rudiment, bpm, bars, rating, clean, reasons, sessionId}]` – one 16-bar run each |
+| `skips` | window: `[{date, day, block, key, rudiment, plannedSec, remainingSec, movedTo, sessionId}]` – "דלג על בלוק": no tempo effect, not a run |
+| `blockCompletions` | window: `[{date, day, block, key, rudiment, plannedSec, actualSec, manual, sessionId}]` – saved the moment a block ends; `manual: true` = marked «סמן כהושלם» on Today (no tempo effect, never a run) |
 
 ## Security
 

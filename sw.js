@@ -1,7 +1,8 @@
-/* Rudiments Tracker service worker: versioned app-shell cache for offline;
-   network-first HTML. Never cache or intercept /api/*, Google auth, or non-GET. */
+/* Rudiments Tracker service worker: versioned app-shell cache for offline. Network-first for the page AND its
+   scripts/styles (one deploy, never a mixed shell); the cache is only the offline fallback. Never cache or
+   intercept /api/*, Google auth, or non-GET. */
 "use strict";
-var VERSION = "rt-v5-core";
+var VERSION = "rt-v7-adaptive";
 var APP = "rt-app-" + VERSION;
 var FILES = [
   "./",
@@ -12,6 +13,7 @@ var FILES = [
   "js/plan.js",
   "js/tempo-core.js",
   "js/studio.js",
+  "js/demo.js",
   "js/audio.js",
   "js/sync.js",
   "js/session.js",
@@ -67,15 +69,17 @@ self.addEventListener("fetch", function (e) {
     return;
   }
 
+  // Scripts, styles and icons: network-first too, so they always come from the same deploy as the page (a page
+  // from the network next to scripts from an older cache is a mixed shell). The cache is the offline fallback.
   e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(function (hit) {
-      return hit || fetch(req).then(function (r) {
-        if (r && r.ok) {
-          var cp = r.clone();
-          caches.open(APP).then(function (c) { c.put(req, cp); });
-        }
-        return r;
-      });
+    fetch(req).then(function (r) {
+      if (r && r.ok) {
+        var cp = r.clone();
+        caches.open(APP).then(function (c) { c.put(req, cp); });
+      }
+      return r;
+    }).catch(function () {
+      return caches.match(req, { ignoreSearch: true }).then(function (hit) { return hit || Response.error(); });
     })
   );
 });

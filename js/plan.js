@@ -1,4 +1,6 @@
-/* Tempo Studio: the 12-month practice plan as DATA (from Maestro's plan, docs/rebuild/plan-research-canvas.txt).
+/* Tempo Studio: the 12-month practice plan as DATA. PAD ONLY: every block is playable on a practice pad (no kit,
+   toms, hi-hat, cymbals or feet), and the copy says "פד".
+   Plan source (from Maestro's plan, docs/rebuild/plan-research-canvas.txt).
    Nothing here touches storage or the DOM. js/studio.js derives today's session, stage, rotation day, tempos,
    raise suggestions and the forecast from this file plus the records Paul creates by practising.
    Subdivisions use the same strings as the legacy `subdiv` field: "שמיניות" / "שש-עשריות". */
@@ -65,7 +67,7 @@ var BLOCKS = [
   {id:"technique", title:"טכניקה", min:5, tempo:"fixed", bpm:70, subdiv:S8, what:"סוג מכה אחד מתוך Stick Control, בקצב איטי. מצלמים או מסתכלים במראה"},
   {id:"rudiments", title:"רודימנטים", min:10, tempo:"work", parts:2, bars:16, reps:2, what:"שני הרודימנטים של היום, 5 דקות כל אחד, מהמקסימום הנקי פחות 20 ועולים בצעדים קטנים"},
   {id:"ladder", title:"סולם טמפו", min:5, tempo:"ladder", what:"עולים 5 BPM אחרי כ־90 שניות נקיות, ובסוף יורדים 20 עד 30 BPM וחוזרים לשלוט"},
-  {id:"apply", title:"יישום", min:3, tempo:"work", what:"הרודימנט של היום סביב התופים או על הפד עם רגליים"},
+  {id:"apply", title:"יישום", min:3, tempo:"work", what:"הרודימנט של היום על הפד, עם הדגשים במקומות שונים"},
   {id:"cooldown", title:"קירור", min:2, tempo:"fixed", bpm:60, subdiv:S8, what:"סינגלים איטיים ורפויים, ו־30 שניות מתיחה לכל כיוון של שורש היד"}
 ];
 
@@ -74,15 +76,15 @@ var LADDER = {stepBpm:5, stepSec:90, dropFromTop:25, dropSec:60};
 
 /* 5-day rotation, advanced by completed sessions (not by weekday). Per stage: the two core rudiments. */
 var ROTATION = [
-  {day:1, focus:"סינגלים ופרדידלים", technique:"חצי מכה ומכה מלאה", apply:"סינגלים בטומים כמילוי", ladder:"single", warm:"single",
+  {day:1, focus:"סינגלים ופרדידלים", technique:"חצי מכה ומכה מלאה", apply:"סינגלים על הפד עם דגש בכל 4 כמילוי", ladder:"single", warm:"single",
     core:{1:["single","para"], 2:["single7","dpara"], 3:["single","sdd"], 4:["fpara","single"]}},
-  {day:2, focus:"דאבלים ורולים", technique:"ריבאונד: מכה מלאה וטאפ", apply:"דאבלים על הסנר, רול קצר לפני קראש", ladder:"double", warm:"double",
+  {day:2, focus:"דאבלים ורולים", technique:"ריבאונד: מכה מלאה וטאפ", apply:"דאבלים על הפד, רול קצר שנגמר בדגש", ladder:"double", warm:"double",
     core:{1:["double","buzz"], 2:["r5","r9"], 3:["r6","r13"], 4:["triple","r17"]}},
-  {day:3, focus:"פלאמים", technique:"גובה תו החן: נמוך ושקט", apply:"פלאם על הסנר מעל גרוב", ladder:"single", warm:"single",
+  {day:3, focus:"פלאמים", technique:"גובה תו החן: נמוך ושקט", apply:"פלאם על הפד בין טאפים שקטים", ladder:"single", warm:"single",
     core:{1:["flam","drag"], 2:["flamtap","flamacc"], 3:["flamacue","flammill"], 4:["pataflafla","flam"]}},
-  {day:4, focus:"שליטה ודינמיקה", technique:"אקצנטים וטאפים בגבהים שונים", apply:"גרוב שקט ואחר כך חזק, בלי לשנות את הקצב", ladder:"double", warm:"double",
+  {day:4, focus:"שליטה ודינמיקה", technique:"אקצנטים וטאפים בגבהים שונים", apply:"פסאז׳ שקט על הפד ואחר כך חזק, בלי לשנות את הקצב", ladder:"double", warm:"double",
     core:{1:["accent","weak"], 2:["l25","pdd"], 3:["swiss","weak"], 4:["ratamacue","weak"]}},
-  {day:5, focus:"שרשור ובדיקה", technique:"מכה מלאה, חצי מכה וטאפ ברצף", apply:"מילוי של 4 תיבות שמשלב כמה רודימנטים", ladder:"single", warm:"single",
+  {day:5, focus:"שרשור ובדיקה", technique:"מכה מלאה, חצי מכה וטאפ ברצף", apply:"מילוי של 4 תיבות על הפד שמשלב כמה רודימנטים", ladder:"single", warm:"single",
     core:{1:["chain","check"], 2:["chain","check"], 3:["chain","check"], 4:["chain","check"]}}
 ];
 // day 5 "check": one baseline rudiment, rotating week by week
@@ -96,7 +98,7 @@ var STAGES = [
     goal:"אקצנטים נשמעים שונים מטאפים, גם בקצבים בינוניים", exit:"ארבעה שבועות רצופים בלי פגיעה באיכות"},
   {n:3, name:"עומק", months:[7,9], tier:3, adds:"בחירה מ־Tier 3, שרשראות בסגנון Lifetime Warmup",
     goal:"שרשרת של 3 עד 4 רודימנטים בלי עצירה", exit:"16 תיבות נקיות בקצב היעד"},
-  {n:4, name:"שילוב", months:[10,12], tier:4, adds:"דגימה איטית מ־Tier 4, עיקר הזמן ליישום בתופים ובקרוואן",
+  {n:4, name:"שילוב", months:[10,12], tier:4, adds:"דגימה איטית מ־Tier 4, עיקר הזמן ליישום על הפד ובקרוואן",
     goal:"רודימנטים שנשמעים כמוזיקה על הסט", exit:"בדיקה חוזרת של מבחן הבסיס"}
 ];
 
@@ -133,6 +135,30 @@ var REASONS = [
   {id:"pain", name:"כאב"}
 ];
 
+/* Adaptive session (direction C, "hybrid"): the app builds each 30-minute session from the data (js/tempo-core.js
+   buildSession). Fixed bookends, then rudiment blocks that share the pool by need (allocateMinutes). */
+var ADAPTIVE = {
+  total: 30, warmMin: 4, techMin: 3, coolMin: 3, minBlock: 3, bars: 16,
+  techBpm: 70, coolBpm: 60,
+  eighthScore: 15,       // an eighth-note rudiment can't be compared to the 16th-note leader: fixed weight
+  scorePlus: 10,         // need = leader clean max − clean max + 10
+  weakestX: 1.5,         // the weakest 16th-note rudiment gets ×1.5
+  handGapBonus: 10,      // the weak-hand block gets +10 when the hand gap is at least…
+  handGapFrom: 10,       // …this many BPM
+  // candidates per stage; "single" plays only when it is not the leader (the strongest 16th-note rudiment)
+  pool: {1:["double","weak","para","flam","single"], 2:["single7","dpara","r5","flamtap","weak","single"],
+    3:["sdd","r6","r13","flammill","weak","single"], 4:["fpara","triple","r17","pataflafla","weak","single"]}
+};
+/* Stage advance is performance based (not by month). A stage ends when every core rudiment gained at least `gain`
+   BPM of clean max since the stage started, the hands are within `handGap` BPM, and `minDays` passed. The app only
+   SUGGESTS the move; the stage changes after Paul approves (a "g" record). Stages 2–3 use their own core rudiments
+   (a sensible guess, to be confirmed); stage 4 is the last one (its exit is a repeat of the baseline test). */
+var STAGE_GATES = {
+  1: {core:["single","double","para"], gain:10, band:[10,15], handGap:5, minDays:21},
+  2: {core:["single7","dpara","r5"], gain:10, band:[10,15], handGap:5, minDays:21},
+  3: {core:["sdd","r6","r13"], gain:10, band:[10,15], handGap:5, minDays:21}
+};
+
 /* Forecast: two starting points from the plan (estimates, not promises), 16ths, months 1/3/6/12 */
 var FORECAST = {
   months: [1,3,6,12],
@@ -152,7 +178,7 @@ var FORECAST = {
 var GOAL = {name:"Caravan", quarter:142, note:"יעד ארוך: Caravan, רבע = 142"};
 
 RT.PLAN = {S8:S8, S16:S16, RUDIMENTS:RUDIMENTS, RUD:RUD, TIERS:TIERS, BLOCKS:BLOCKS, LADDER:LADDER, ROTATION:ROTATION,
-  CHECK_ORDER:CHECK_ORDER, STAGES:STAGES, BASELINE:BASELINE, RAISE:RAISE, REASONS:REASONS, FORECAST:FORECAST, GOAL:GOAL,
-  SESSION_MIN: BLOCKS.reduce(function(a,b){ return a+b.min; },0), WEEK_GOAL:5};
+  CHECK_ORDER:CHECK_ORDER, STAGES:STAGES, ADAPTIVE:ADAPTIVE, STAGE_GATES:STAGE_GATES, BASELINE:BASELINE, RAISE:RAISE, REASONS:REASONS, FORECAST:FORECAST, GOAL:GOAL,
+  SESSION_MIN: ADAPTIVE.total, WEEK_GOAL:5};
 if(typeof module === "object" && module && module.exports) module.exports = RT.PLAN;
 })();

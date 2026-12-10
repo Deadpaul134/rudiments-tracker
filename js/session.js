@@ -11,38 +11,60 @@ var fns = [];
 function emit(){ fns.forEach(function(f){ try{ f(); }catch(e){ console.error(e); } }); }
 
 /* ======================= session ======================= */
+/* Adaptive session (direction C): warm-up, technique, rudiment blocks by need, cool-down (js/tempo-core.js buildSession).
+   Rudiment blocks are played in 16-bar RUNS: after each run Paul rates it, the hybrid rule decides (auto raise ≤ clean
+   max / auto drop / needs approval / stay / stop), and the next run starts at the new tempo until the block's time is
+   used. Every block is saved as completed ("a") the moment it ends; "דלג על בלוק" ("y") works on every block. */
 var P = {phase:"idle", steps:[], i:0, plan:null, id:"", startedAt:"", bpm:0, elapsed:0, bars:0, last:0, paused:false,
-  restLeft:0, restHold:false, rec:null, sugg:null, ladder:null, results:[], why:[]};
+  restLeft:0, restHold:false, restKind:"", rec:null, run:null, dec:null, runs:[], results:[], why:[], stopped:"", resumed:0, sugg:null};
 var timer = null;
 
 function flatten(plan){
   var out = [];
   plan.blocks.forEach(function(b, bi){
     b.parts.forEach(function(p, pi){
-      out.push(Object.assign({}, p, {block:b.id, title:b.title, what:b.what, bi:bi, pi:pi, pn:b.parts.length, bn:plan.blocks.length}));
+      out.push(Object.assign({}, p, {block:b.kind || b.id, title:b.title, what:b.what, why:b.why, chips:b.chips || [], bi:bi, pi:pi,
+        pn:b.parts.length, bn:plan.blocks.length, key:S.blockKey(b), planSec:p.sec}));
     });
   });
   return out;
 }
 function cur(){ return P.steps[P.i] || null; }
+function runMs(s){ return barMs(P.bpm) * (s.bars || 16); }
 function begin(){
   stopTimer(); metro.stop(true);
-  var plan = S.todaySession();
-  P = {phase:"ready", steps:flatten(plan), i:0, plan:plan, id:S.uid("w_"), startedAt:S.iso(), bpm:0, elapsed:0, bars:0, last:0,
-    paused:false, restLeft:0, restHold:false, rec:null, sugg:null, ladder:null, results:[], why:[]};
+  var plan = S.todaySession(), prog = S.todayProgress(), steps = flatten(plan);
+  // time moved by today's earlier skips goes to its rudiment block (when that block is still open)
+  Object.keys(prog).forEach(function(k){
+    var g = prog[k]; if(g.status !== "skipped" || !g.movedTo || !g.remainingSec) return;
+    steps.forEach(function(s){ if(s.key === g.movedTo && !prog[s.key]) s.sec += g.remainingSec; });
+  });
+  // resume: today's first block that is neither completed nor skipped
+  var i0 = 0; while(i0 < steps.length && prog[steps[i0].key]) i0++;
+  if(i0 >= steps.length) i0 = 0;
+  P = {phase:"ready", steps:steps, i:i0, plan:plan, id:S.uid("w_"), startedAt:S.iso(), bpm:0, elapsed:0, bars:0, last:0,
+    paused:false, restLeft:0, restHold:false, restKind:"", rec:null, run:null, dec:null, runs:[], prevRuns:[], results:[], why:[], stopped:"", resumed:i0, sugg:null};
   setupStep();
   emit();
   return P;
 }
 function setupStep(){
   var s = cur(); if(!s) return;
-  P.bpm = s.bpm; P.elapsed = 0; P.bars = 0; P.rec = null; P.sugg = null; P.why = [];
-  P.ladder = s.ladder ? {base:s.bpm, top:s.bpm, hold:false, rungAt:0, dropped:false} : null;
+  if(s.runs) s.bpm = S.workTempo(s.rud);     // a tempo change earlier today flows into the block
+  P.bpm = s.bpm; P.elapsed = 0; P.bars = 0; P.rec = null; P.run = null; P.dec = null; P.sugg = null; P.why = []; P.runs = []; P.restKind = "";
+  P.prevRuns = s.runs ? todaysRuns(s.rud) : [];
   metro.setBpm(P.bpm); metro.setSub(subN(s.subdiv));
+}
+// runs of this rudiment already played today (an earlier, interrupted session or a resume): they count toward the
+// streak, so the run counter and the runs strip show them too
+function todaysRuns(rud){
+  var day = S.pDay();
+  return S.list("r").filter(function(x){ return x.rud === rud && x.block === "rudiment" && S.pDay(x.date) === day; })
+    .map(function(x){ return {bpm:+x.bpm, rating:x.rating || null, clean:!!x.clean, bars:+x.bars || 0, why:(x.why || []).slice()}; });
 }
 function startStep(){
   var s = cur(); if(!s) return;
-  P.phase = "countin"; P.paused = false;
+  P.phase = "countin"; P.paused = false; P.bars = 0;
   metro.setBpm(P.bpm); metro.setSub(subN(s.subdiv));
   metro.start({countIn:COUNT_IN, onReady:function(){ if(P.phase !== "countin") return; P.phase = "play"; P.last = RT.now(); emit(); }});
   RT.keepAwake(true);
@@ -55,8 +77,8 @@ function tick(){
   if(P.phase === "play" && !P.paused){
     var s = cur(), dt = Math.max(0, now - (P.last || now));
     P.last = now; P.elapsed += dt; P.bars += dt / barMs(P.bpm);
-    if(P.ladder) ladderTick(s);
-    if(P.elapsed >= s.sec * 1000) endStep();
+    if(s.runs && P.bars >= s.bars) endRun();
+    else if(P.elapsed >= s.sec * 1000) endStep();
     emit();
   } else if(P.phase === "rest" && !P.restHold){
     var left = P.restLeft - (now - (P.last || now)); P.last = now;
@@ -65,18 +87,7 @@ function tick(){
     else emit();
   } else P.last = now;
 }
-// tempo ladder: +5 every 90 s while it stays clean ("לא נקי" holds the rung); the last minute drops 20–30 below the top
-function ladderTick(s){
-  var L = P.ladder, R = PLAN.LADDER, t = P.elapsed / 1000;
-  if(!L.dropped && t >= s.sec - R.dropSec){ L.dropped = true; setBpm(Math.max(30, L.top - R.dropFromTop), true); return; }
-  if(L.dropped) return;
-  if(t - L.rungAt >= R.stepSec){ L.rungAt = t; if(!L.hold){ L.top = P.bpm + R.stepBpm; setBpm(L.top, true); } L.hold = false; }
-}
-function setBpm(v, keepBars){
-  P.bpm = RT.clampBpm(v); metro.setBpm(P.bpm);
-  if(!keepBars) P.bars = 0;
-  if(P.ladder && !P.ladder.dropped) P.ladder.top = Math.max(P.ladder.top, P.bpm);
-}
+function setBpm(v){ P.bpm = RT.clampBpm(v); metro.setBpm(P.bpm); P.bars = 0; }
 function adjust(d){
   if(P.phase !== "ready" && P.phase !== "countin" && P.phase !== "play") return;
   setBpm(P.bpm + d); emit();
@@ -89,74 +100,175 @@ function togglePause(){
   else { P.paused = true; metro.stop(true); }
   emit();
 }
-function ladderHold(){ if(P.ladder && !P.ladder.dropped){ P.ladder.hold = true; emit(); } }
+function restFor(){ return (RT.settings.restSec || 15) * 1000; }
+function isLast(){ return P.i >= P.steps.length - 1; }
+// the block is over: saved as completed right away ("a"), before any rating
+function blockDone(s){
+  if(s.doneSaved) return;
+  s.doneSaved = true;
+  S.recordBlockDone({block:s.block, key:s.key, rud:s.rud, session:P.id, plannedSec:s.sec, actualSec:P.elapsed / 1000});
+}
+// rudiment block summary ("k", as before): last tempo, last rating, reps = trailing clean runs at that tempo
+function blockSummary(s){
+  if(!s.runs || s.sumSaved) return;
+  s.sumSaved = true;
+  var rated = P.runs.filter(function(r){ return r.rating; }), last = rated[rated.length - 1] || null, reps = 0;
+  for(var i = rated.length - 1; i >= 0; i--){ if(rated[i].clean && last && rated[i].bpm === last.bpm) reps++; else break; }
+  var d = {date:S.iso(), session:P.id, day:P.plan.rot.day, stage:P.plan.stage.n, block:"rudiment", part:0, rud:s.rud, subdiv:s.subdiv,
+    bpm:last ? last.bpm : P.bpm, rating:last ? last.rating : null, why:last ? last.why.slice() : [], reps:reps, runs:P.runs.length,
+    min:Math.round(P.elapsed / 600) / 100, src:"studio"};
+  S.put("k", P.id + "|" + s.bi + "." + s.pi, d);
+  P.results.push({block:s.block, title:s.title, rud:s.rud, bpm:d.bpm, rating:d.rating, why:d.why, status:"done", runs:P.runs.length});
+}
+// one 16-bar run of a rudiment block is over: rest, rate, decide
+function endRun(){
+  var s = cur();
+  metro.stop(true); RT.chime("mark");
+  P.phase = "rest"; P.restKind = "run"; P.restLeft = restFor(); P.restHold = false; P.last = RT.now(); P.why = []; P.dec = null;
+  P.run = {id:S.uid("r_"), rud:s.rud, block:"rudiment", session:P.id, bpm:P.bpm, subdiv:s.subdiv, bars:s.bars, rating:null, clean:false, why:[], date:S.iso()};
+  P.blockOver = P.elapsed + runMs(s) * 0.5 >= s.sec * 1000;
+  if(P.blockOver) blockDone(s);
+  emit();
+}
+// a timed block ran out (warm-up, technique, cool-down, or a rudiment block in the middle of a run)
 function endStep(){
   metro.stop(true); RT.chime("end");
-  P.phase = "rest"; P.restLeft = (RT.settings.restSec || 15) * 1000; P.restHold = false; P.last = RT.now();
   var s = cur();
-  // the block is logged as soon as it ends (rating null until Paul taps one)
-  P.rec = {id:P.id + "|" + s.bi + "." + s.pi, date:S.iso(), session:P.id, day:P.plan.rot.day, stage:P.plan.stage.n,
-    block:s.block, part:s.pi, rud:s.rud || "", subdiv:s.subdiv, bpm:P.ladder ? P.ladder.top : P.bpm, rating:null, why:[],
-    reps:s.bars ? Math.floor(P.bars / s.bars) : 0, min:Math.round(P.elapsed / 600) / 100, src:"studio"};
-  if(P.ladder) P.rec.ladder = {base:P.ladder.base, top:P.ladder.top};
-  writeRec();
-  if(P.i === P.steps.length - 1) P.restLeft = Infinity;   // last block: wait for the rating / "סיום"
+  P.phase = "rest"; P.restKind = "block"; P.restLeft = restFor(); P.restHold = false; P.last = RT.now(); P.why = []; P.dec = null;
+  blockDone(s);
+  if(s.runs){ blockSummary(s); P.rec = null; }
+  else {
+    // logged as soon as it ends (rating null until Paul taps one)
+    P.rec = {id:P.id + "|" + s.bi + "." + s.pi, date:S.iso(), session:P.id, day:P.plan.rot.day, stage:P.plan.stage.n,
+      block:s.block, part:s.pi, rud:s.rud || "", subdiv:s.subdiv, bpm:P.bpm, rating:null, why:[], reps:0,
+      min:Math.round(P.elapsed / 600) / 100, src:"studio"};
+    writeRec();
+  }
+  if(isLast()) P.restLeft = Infinity;   // last block: wait for the rating / "סיום"
   emit();
 }
 function writeRec(){ var r = P.rec; if(!r) return; var d = Object.assign({}, r); delete d.id; S.put("k", r.id, d); }
 function rate(rating){
-  if(P.phase !== "rest" || !P.rec || !RT.RATINGS[rating]) return;
+  if(P.phase !== "rest" || !RT.RATINGS[rating]) return;
+  if(P.restKind === "run" && P.run){ P.run.rating = rating; P.run.why = P.why.slice(); rethinkRun(); emit(); return; }
+  if(!P.rec) return;
   P.rec.rating = rating; P.rec.why = P.why.slice(); writeRec();
-  rethink(); emit();
+  rethinkBlock(); emit();
 }
 function toggleWhy(id){
   if(P.phase !== "rest") return;
   var i = P.why.indexOf(id); if(i >= 0) P.why.splice(i, 1); else P.why.push(id);
-  if(P.rec && P.rec.rating){ P.rec.why = P.why.slice(); writeRec(); rethink(); }
+  if(P.restKind === "run" && P.run && P.run.rating){ P.run.why = P.why.slice(); rethinkRun(); }
+  else if(P.rec && P.rec.rating){ P.rec.why = P.why.slice(); writeRec(); rethinkBlock(); }
   emit();
 }
-// suggestions only for rated rudiment work (not the warm-up, technique, ladder or cool-down)
-function rethink(){
-  var s = cur(), r = P.rec;
-  P.sugg = null;
-  if(!r || !r.rating || !s.rud) return;
-  var sg = S.suggest(r), tempoBlock = s.block === "rudiments" && !s.check;
-  if(sg && sg.kind !== "stop" && !tempoBlock) sg = null;   // pain stops in any block; tempo advice only for the rudiments
-  P.sugg = sg;
-  P.restHold = !!(sg && (sg.kind === "raise" || sg.kind === "down") && !S.approvedFor(r));
+// a rating changed within the same rest: a change it already made goes back (an undo record, nothing deleted)
+function revertDecision(){
+  var d = P.dec;
+  if(d && d.tId && !d.undone){ S.undo(d.tId); P.bpm = d.from; metro.setBpm(P.bpm); }
+}
+function rethinkRun(){
+  var r = P.run; revertDecision(); P.dec = null; P.stopped = ""; P.restHold = false;
+  if(!r || !r.rating) return;
+  r.clean = r.rating === "clean" && !r.why.length;
+  var d = S.decide(r); if(!d){ return; }
+  d = Object.assign({}, d);
+  if(d.kind === "stop"){ P.stopped = "pain"; P.restHold = true; }
+  else if(d.auto){ d.tId = S.applyAuto(d, r); P.bpm = d.to; metro.setBpm(P.bpm); }
+  else if(d.kind === "raise" && d.need){ P.restHold = true; }
+  P.dec = d;
+}
+// non-run blocks: only pain matters (no tempo advice outside the rudiment runs)
+function rethinkBlock(){
+  var r = P.rec; P.dec = null; P.stopped = ""; P.restHold = false;
+  if(r && r.why && r.why.indexOf("pain") >= 0){ P.dec = S.decide({rud:r.rud, bpm:r.bpm, rating:r.rating, why:r.why}); P.stopped = "pain"; P.restHold = true; }
 }
 function approve(){
-  if(!P.sugg || !P.rec) return;
-  S.approve(P.sugg, P.rec); P.sugg = Object.assign({}, P.sugg, {approved:true}); P.restHold = false; P.last = RT.now();
-  RT.toast("אושר: בפעם הבאה " + P.sugg.to + " BPM");
+  var d = P.dec; if(!d || d.kind !== "raise" || !d.need || d.approved || !P.run) return;
+  d.tId = S.approveDecision(d, P.run); d.approved = true; P.bpm = d.to; metro.setBpm(P.bpm);
+  P.restHold = false; P.last = RT.now();
+  RT.toast("אושר: עובדים ב־" + d.to + " · המקסימום הנקי יעלה אחרי פעמיים נקי");
   emit();
 }
-function dismiss(){ if(!P.sugg) return; P.sugg = Object.assign({}, P.sugg, {dismissed:true}); P.restHold = false; P.last = RT.now(); emit(); }
+function dismiss(){ var d = P.dec; if(!d || !d.need || d.approved) return; d.dismissed = true; P.restHold = false; P.last = RT.now(); emit(); }
+function undoDecision(){
+  var d = P.dec; if(!d || !d.auto || !d.tId || d.undone) return;
+  S.undo(d.tId); d.undone = true; P.bpm = d.from; metro.setBpm(P.bpm);
+  RT.toast("בוטל: חוזרים ל־" + d.from);
+  emit();
+}
+function finalizeRun(){
+  var r = P.run; if(!r) return;
+  if(r.rating){ S.recordRun(r); }
+  P.runs.push({bpm:r.bpm, rating:r.rating, clean:!!r.clean, bars:r.bars, why:r.why.slice()});
+  P.run = null;
+}
 function next(){
   if(P.phase !== "rest" && P.phase !== "play" && P.phase !== "countin" && P.phase !== "ready") return;
+  var s = cur();
+  if(P.phase === "ready"){ startStep(); return; }
   if(P.phase === "play" || P.phase === "countin"){ endStep(); return; }
-  if(P.rec) P.results.push(P.rec);
-  if(P.i >= P.steps.length - 1){ finish(true); return; }
+  if(P.restKind === "run"){
+    finalizeRun();
+    if(P.stopped){ blockDone(s); blockSummary(s); finish(false); return; }
+    if(!P.blockOver){ P.dec = null; P.why = []; startStep(); return; }
+    blockSummary(s);
+  } else if(P.rec){
+    P.results.push({block:s.block, title:s.title, rud:s.rud, bpm:P.rec.bpm, rating:P.rec.rating, why:P.rec.why, status:"done"});
+    if(P.stopped){ finish(false); return; }
+  }
+  if(isLast()){ finish(true); return; }
   P.i++; setupStep(); startStep();
+}
+// "דלג על בלוק": works on every block, any phase. No tempo effect, not a run, the streak stays. The time left moves to
+// the next rudiment block (never into the cool-down); after the last rudiment block the session goes on to the cool-down.
+function skip(){
+  var s = cur(); if(!s || P.phase === "idle" || P.phase === "done") return;
+  if(P.phase === "rest" && P.restKind === "block"){ next(); return; }        // the block already ended (and was saved)
+  if(P.phase === "rest" && P.restKind === "run"){
+    finalizeRun();
+    if(P.blockOver){ blockSummary(s); if(isLast()){ finish(true); return; } P.i++; setupStep(); metro.stop(true); P.phase = "ready"; emit(); return; }
+  }
+  metro.stop(true);
+  var remaining = Math.max(0, Math.round(s.sec - P.elapsed / 1000)), movedTo = null;
+  if(s.block !== "cooldown" && remaining > 0){
+    for(var j = P.i + 1; j < P.steps.length; j++) if(P.steps[j].runs){ P.steps[j].sec += remaining; movedTo = P.steps[j].key; break; }
+  }
+  S.recordSkip({block:s.block, key:s.key, rud:s.rud, session:P.id, plannedSec:s.sec, remainingSec:remaining, movedTo:movedTo});
+  if(s.runs && P.runs.length) blockSummary(s);
+  P.results.push({block:s.block, title:s.title, rud:s.rud, bpm:P.bpm, rating:null, why:[], status:"skipped"});
+  RT.toast(movedTo ? "דילגנו · " + Math.round(remaining / 60 * 10) / 10 + " דק׳ עברו לבלוק הבא" : "דילגנו על הבלוק");
+  if(isLast()){ finish(true); return; }
+  P.i++; setupStep(); P.phase = "ready"; P.paused = false;
+  emit();
 }
 function finish(done){
   stopTimer(); metro.stop(true); RT.keepAwake(false);
-  if(P.phase === "rest" && P.rec && P.results.indexOf(P.rec) < 0) P.results.push(P.rec);
+  if(P.phase === "rest" && P.run) finalizeRun();
   var mins = Math.round((RT.now() - new Date(P.startedAt).getTime()) / 60000);
-  S.put("w", P.id, {date:P.startedAt, day:RT.ymd(new Date(P.startedAt)), rot:P.plan.rot.day, stage:P.plan.stage.n, done:!!done,
-    endedAt:S.iso(), minutes:Math.max(0, mins), blocks:P.results.length});
+  var w = {date:P.startedAt, day:RT.ymd(new Date(P.startedAt)), rot:P.plan.rot.day, stage:P.plan.stage.n, done:!!done,
+    endedAt:S.iso(), minutes:Math.max(0, mins), blocks:P.results.length, mode:"hybrid",
+    skipped:P.results.filter(function(r){ return r.status === "skipped"; }).length};
+  if(P.stopped) w.stopped = P.stopped;
+  S.put("w", P.id, w);
   if(done) RT.chime("done");
-  P.phase = done ? "done" : "idle";
+  P.phase = done || P.stopped ? "done" : "idle";
   emit();
 }
 function stop(){
   if(P.phase === "idle" || P.phase === "done"){ P.phase = "idle"; emit(); return; }
-  if(P.phase === "ready"){ P.phase = "idle"; metro.stop(true); emit(); return; }
+  if(P.phase === "ready" && !P.results.length){ P.phase = "idle"; metro.stop(true); emit(); return; }
   finish(false);
+}
+// demo only (?demo=adaptive): pretend the current rudiment run was just played to the end
+function demoRun(){
+  var s = cur(); if(!s || !s.runs) return;
+  P.phase = "play"; P.bars = s.bars; P.elapsed = Math.max(P.elapsed, runMs(s)); endRun(); stopTimer();
 }
 RT.session = {
   begin:begin, start:startStep, togglePause:togglePause, adjust:adjust, rate:rate, why:toggleWhy, approve:approve, dismiss:dismiss,
-  next:next, stop:stop, hold:ladderHold, onChange:function(f){ fns.push(f); },
+  undo:undoDecision, skip:skip, next:next, stop:stop, onChange:function(f){ fns.push(f); }, demoRun:demoRun,
+  goto:function(i){ if(i < 0 || i >= P.steps.length) return; metro.stop(true); P.i = i; setupStep(); P.phase = "ready"; emit(); },
   state:function(){ return P; }, step:cur, active:function(){ return P.phase !== "idle" && P.phase !== "done"; },
   setBpm:function(v){ setBpm(v); emit(); }
 };

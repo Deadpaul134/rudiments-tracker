@@ -39,6 +39,16 @@ function fixtures(now = Date.now()) {
     blk('w_3', '2.1', 1, 'flam', 60, null, [], 0),                     // not rated yet
     // an approved raise, based on the w_1 single block
     r(PAUL, 't', `single|${at(29)}`, { rud: 'single', subdiv: S16, from: 70, to: 74, date: at(29), kind: 'raise', basedOn: 'w_1|2.0' }),
+    // adaptive plan (direction C): two clean 16-bar runs of double at 50 → auto raise to 54, then undone (back to 50)
+    r(PAUL, 'r', 'r_1', { rud: 'double', block: 'rudiment', session: 'w_2', bpm: 50, subdiv: S16, bars: 16, rating: 'clean', clean: true, why: [], date: at(2, 3) }),
+    r(PAUL, 'r', 'r_2', { rud: 'double', block: 'rudiment', session: 'w_2', bpm: 50, subdiv: S16, bars: 16, rating: 'clean', clean: true, why: [], date: at(2, 2) }),
+    r(PAUL, 't', `double|${at(2, 1)}|a`, { rud: 'double', subdiv: S16, from: 50, to: 54, date: at(2, 1), kind: 'raise', auto: true, reason: 'clean-twice', basedOn: 'r_2' }),
+    r(PAUL, 'u', 'u_1', { rud: 'double', targetId: `double|${at(2, 1)}|a`, revertsTo: 50, date: at(2, 0.5) }),
+    r(PAUL, 'h', 'h_R', { rud: 'single', hand: 'R', bpm: 92, date: at(5) }),
+    r(PAUL, 'h', 'h_L', { rud: 'single', hand: 'L', bpm: 84, date: at(5) }),
+    r(PAUL, 'y', 'y_1', { block: 'technique', key: 'technique', rud: '', session: 'w_2', day: day(2), plannedSec: 180, remainingSec: 120, movedTo: 'rudiment:double', date: at(2, 4) }),
+    r(PAUL, 'a', 'a_1', { block: 'warmup', key: 'warmup', rud: 'single', session: 'w_2', day: day(2), plannedSec: 240, actualSec: 240, date: at(2, 5) }),
+    r(PAUL, 'a', 'a_2', { block: 'cooldown', key: 'cooldown', rud: 'single', session: '', day: day(2), plannedSec: 180, actualSec: 0, manual: true, date: at(2) }),
     // old format: legacy entries ("sub|date"), sessions and practice days
     r(PAUL, 'e', `single8|${at(60)}`, { date: at(60), clean: 120, hard: 130, broke: ['יד שמאל'], notes: 'בשמיניות' }),
     r(PAUL, 'e', `flamL|${at(20)}`, { date: at(20), clean: null, hard: null, broke: [], notes: '', kind: 'work', work: 80, rating: 'ok', subdiv: S8 }),

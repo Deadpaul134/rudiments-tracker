@@ -20,6 +20,7 @@
 <body data-route="today">
 
 <p class="pv-banner" id="previewBanner" hidden>תצוגה מקדימה — הנתונים נשמרים רק במכשיר הזה</p>
+<p class="pv-banner" id="demoBanner" hidden>הדגמה — נתונים לדוגמה, לא נשמרים ולא מסונכרנים</p>
 
 <main class="main" id="main">
 
@@ -28,7 +29,8 @@
   <header class="today-top">
     <div class="tt-r">
       <span class="pill mint" id="tStage">שלב 1 · בסיס</span>
-      <h1 id="tTitle">יום 1 בסבב · סינגלים ופרדידלים</h1>
+      <span class="pill out" id="tMode">מצב: משולב</span>
+      <h1 id="tTitle">בניתי לך אימון של 30 דקות</h1>
     </div>
     <p class="tt-l" id="tWeek">השבוע 0 מתוך 5 ימים</p>
   </header>
@@ -41,7 +43,10 @@
       <button type="button" class="btn quiet" id="tAlt" hidden></button>
       <p class="hero-note" id="tNote"></p>
     </div>
-    <ol class="blocks" id="tBlocks" aria-label="הבלוקים של האימון"></ol>
+    <div class="today-list">
+      <div class="tdays" id="tDays" role="radiogroup" aria-label="סימון בלוקים עבור"></div>
+      <ol class="blocks" id="tBlocks" aria-label="הבלוקים של האימון"></ol>
+    </div>
   </div>
 </section>
 
@@ -51,6 +56,7 @@
     <div><h1 id="rTitle">רודימנטים</h1><p class="lead"><span dir="ltr">Vic Firth Tier 1–4</span></p></div>
     <button type="button" class="btn" id="rBaseline">מבחן בסיס</button>
   </header>
+  <section class="stage-card" id="stageCard" aria-labelledby="stageH"></section>
   <div class="rud-layout">
     <div class="rud-list" id="rList"></div>
     <article class="rud-detail" id="rDetail" aria-live="polite"></article>
@@ -108,7 +114,7 @@
         </div>
       </div>
       <label class="fld"><span>עוצמה: <b id="setVolVal" class="num"></b></span><input type="range" class="vol" id="setVol" min="0" max="100" step="1" aria-label="עוצמת המטרונום"></label>
-      <label class="sw"><input type="checkbox" id="setLoud"><span class="knob" aria-hidden="true"></span>מצב חזק – מערכת תופים</label>
+      <label class="sw"><input type="checkbox" id="setLoud"><span class="knob" aria-hidden="true"></span>מצב חזק – קליק בולט לנגינה חזקה על הפד</label>
       <label class="sw"><input type="checkbox" id="setSubClicks"><span class="knob" aria-hidden="true"></span>קליקים של החלוקה (שמיניות / שש־עשריות)</label>
       <label class="fld inline"><span>מנוחה בין בלוקים (שניות)</span><input type="number" class="tin num" id="setRest" min="3" max="120"></label>
       <div class="row gap"><button type="button" class="btn" id="metroPreview">השמע דוגמה</button></div>
@@ -148,7 +154,8 @@
       <p class="w-what" id="pWhat"></p>
     </div>
     <div class="w-meta">
-      <span class="pill out num" id="pBlockN">בלוק 1 מתוך 6</span>
+      <button type="button" class="btn sm skip" id="pSkip">דלג על בלוק</button>
+      <span class="pill out num" id="pBlockN">בלוק 1 מתוך 7</span>
       <button type="button" class="ib" id="pExit" aria-label="יציאה מהאימון">✕</button>
     </div>
   </header>
@@ -159,6 +166,7 @@
   </div>
   <div class="pads" id="pBeats" dir="ltr" aria-hidden="true"></div>
   <div class="w-prog"><div class="tbar"><i id="pProg"></i></div><p class="tline num" id="pLine"></p></div>
+  <ul class="runs" id="pRuns" aria-label="ריצות בבלוק הזה" hidden></ul>
   <div class="w-ctl" id="pCtl">
     <div class="tempo" dir="ltr">
       <button type="button" class="tb" data-adj="-5">−5</button><button type="button" class="tb" data-adj="-2">−2</button><button type="button" class="tb" data-adj="-1">−1</button>
@@ -166,18 +174,37 @@
       <button type="button" class="tb" data-adj="1">+1</button><button type="button" class="tb" data-adj="2">+2</button><button type="button" class="tb" data-adj="5">+5</button>
     </div>
     <p class="play-lbl" id="pPlayLbl">נגן / עצור</p>
-    <button type="button" class="btn sm" id="pHold" hidden>לא נקי – נשארים בקצב הזה</button>
   </div>
   <div class="w-rest" id="pRest" hidden>
-    <p class="rest-q">איך היה?</p>
+    <p class="rest-q" id="pRestQ">איך היה?</p>
     <div class="rates" dir="ltr">
       <button type="button" class="rate r-clean" data-rate="clean">נקי</button>
       <button type="button" class="rate r-ok" data-rate="ok">סביר</button>
       <button type="button" class="rate r-broke" data-rate="broke">נשבר</button>
     </div>
     <div class="why" id="pWhy"><span class="why-l">למה?</span></div>
-    <div class="sugg" id="pSugg" hidden><span id="pSuggT"></span><span class="sugg-a"><button type="button" class="btn primary sm" id="pApprove">אשר</button><button type="button" class="btn sm" id="pDismiss">לא עכשיו</button></span></div>
+    <div class="sugg" id="pSugg" hidden><span id="pSuggT"></span></div>
     <button type="button" class="btn primary wide" id="pNext"><span id="pNextT">המשך</span><span class="arr" aria-hidden="true">←</span></button>
+  </div>
+  <!-- decision strip: emerald when the tempo changed by itself, sage when it needs "אשר" -->
+  <div class="dec dec-auto" id="pAuto" hidden>
+    <div class="dec-main">
+      <span class="dec-tag" id="pAutoTag">עלה לבד</span>
+      <b class="dec-t" id="pAutoT"></b>
+      <p class="dec-why" id="pAutoWhy"></p>
+      <ul class="dec-checks" id="pAutoChecks"></ul>
+    </div>
+    <button type="button" class="btn out-cream" id="pUndo">בטל וחזור ל־60</button>
+  </div>
+  <div class="dec dec-ask" id="pAsk" hidden>
+    <div class="dec-main">
+      <span class="dec-tag" id="pAskTag">דורש אישור · שיא חדש</span>
+      <b class="dec-t" id="pAskT"></b>
+      <p class="dec-why" id="pAskWhy"></p>
+      <ul class="dec-checks" id="pAskChecks"></ul>
+      <p class="dec-note" id="pAskNote"></p>
+    </div>
+    <div class="dec-a"><button type="button" class="btn primary" id="pApprove"><span>אשר</span><span class="arr" aria-hidden="true">←</span></button><button type="button" class="btn" id="pDismiss">לא עכשיו</button></div>
   </div>
   <div class="w-done" id="pDone" hidden>
     <h2>האימון הושלם</h2>
@@ -249,9 +276,24 @@
 <script src="js/plan.js"></script>
 <script src="js/tempo-core.js"></script>
 <script src="js/studio.js"></script>
+<script src="js/demo.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/session.js"></script>
 <script src="js/app.js"></script>
+<script>
+/* Boot check. The scripts above are classic and run in order, so a module missing here means its file never ran: a
+   request dropped on the way, or a half-updated shell. The app must not run half-built (that is how the demo once
+   fell back to an empty Today), so reload once; a second miss shows a short note instead of a broken screen. */
+(function(){
+  var R = window.RT || {}, K = "rt-boot-retry", n = 0;
+  var ok = !!(R.PLAN && R.tempoCore && R.studio && R.metro && R.sync && R.session && R.baseline && R.go && window.__rt && (!R.demo || R.demoJump));
+  try{ if(ok){ sessionStorage.removeItem(K); return; } n = +sessionStorage.getItem(K) || 0; sessionStorage.setItem(K, String(n + 1)); }catch(e){ n = 1; }
+  if(n < 1){ location.reload(); return; }
+  var d = document.createElement("div"); d.className = "boot-err"; d.setAttribute("role", "alert");
+  d.textContent = "האפליקציה לא נטענה עד הסוף. בדקו את החיבור ורעננו את הדף.";
+  document.body.insertBefore(d, document.body.firstChild);
+})();
+</script>
 </body>
 </html>

@@ -180,6 +180,8 @@ textarea.tin{border-radius:var(--r);min-height:72px}
 .b-ans#bConfirm{grid-template-columns:repeat(2,minmax(0,1fr))}
 .rate{min-height:72px;border-radius:var(--r);border:2px solid var(--em);background:transparent;color:var(--em);font-size:var(--t3);font-weight:900;padding:0 12px;line-height:1.2}
 .rate.r-clean{background:var(--em);color:var(--cream)}
+/* practice rating row: all three are outline until one is picked; only the picked one is filled */
+#pRest .rate.r-clean:not(.on){background:transparent;color:var(--em)}
 .rate.r-broke{border-color:var(--miss);color:var(--miss)}
 .rate.on{outline:3px solid var(--deep);outline-offset:3px}
 .rate.r-ok.on{background:var(--sf1)}
@@ -203,6 +205,76 @@ textarea.tin{border-radius:var(--r);min-height:72px}
   .work{gap:8px;padding-top:18px}
   .bpm{font-size:180px}
 }
+
+/* ---------- adaptive plan (direction C): Today rows, runs, skip, decision strip, stage progress ---------- */
+.today-list{display:flex;flex-direction:column;gap:12px;min-width:0}
+.tdays{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tdays-l{color:var(--mint);font-weight:700;font-size:var(--t1)}
+.tday{min-height:44px;padding:0 16px;border-radius:var(--r);border:1.5px solid var(--mint);background:transparent;color:var(--cream);font-weight:700}
+.tday.on{background:var(--cream);border-color:var(--cream);color:var(--deep)}
+.blk-t{flex:1}
+.blk-t b{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.blk-why{font-size:var(--t1)!important;color:var(--sage)!important}
+.blk-m{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:84px;padding:0 16px;color:var(--em)}
+.blk-m b{font-size:var(--t4);font-weight:900;line-height:1}
+.blk-m small{font-size:var(--t1);color:var(--muted);font-weight:700}
+.bchip,.st{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:var(--r);font-size:var(--t1);font-weight:700;line-height:1}
+.bchip{background:var(--sf1);color:var(--em)}
+.st-done{background:var(--em);color:var(--cream)}
+.st-skip{border:1.5px dashed var(--sage);color:var(--sage)}
+.st-here{background:var(--mint);color:var(--deep)}
+.blk.is-skipped{background:var(--sf2);outline:1.5px dashed var(--sage);outline-offset:-1.5px}
+.blk.is-skipped .blk-n{background:transparent;color:var(--sage)}
+.blk.is-done .blk-n{background:var(--em);color:var(--cream)}
+.blk.here{outline:3px solid var(--mint);outline-offset:2px}
+.blk-acts{display:flex;gap:16px;flex-wrap:wrap;margin-top:2px}
+.lnk{min-height:44px;display:inline-flex;align-items:center;padding:0;border:0;background:transparent;color:var(--em);font-weight:700;font-size:var(--t1);text-decoration:underline;text-underline-offset:4px}
+.w-meta .skip{min-height:56px;padding:0 20px;font-size:var(--t2);border-color:var(--sage);background:var(--surf)}
+.runs{list-style:none;padding:0;margin:0 auto;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;width:min(760px,100%)}
+.run{min-height:32px;padding:0 12px;display:inline-flex;align-items:center;border-radius:var(--r);background:var(--sf1);color:var(--deep);font-size:var(--t1);font-weight:700}
+.run.r-clean{background:var(--em);color:var(--cream)}
+.run.r-broke{background:transparent;border:1.5px solid var(--miss);color:var(--miss)}
+.dec{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;margin-top:auto;padding:20px 24px;border-radius:var(--r)}
+.dec-main{display:flex;flex-direction:column;gap:6px;min-width:0}
+.dec-tag{align-self:flex-start;display:inline-flex;align-items:center;min-height:28px;padding:0 12px;border-radius:var(--r);font-size:var(--t1);font-weight:900}
+.dec-t{font-size:var(--t3);font-weight:900;line-height:1.2}
+.dec-why{font-size:var(--t2)}
+.dec-checks{list-style:none;padding:0;display:flex;gap:8px;flex-wrap:wrap}
+.dec-checks li{min-height:28px;padding:0 10px;display:inline-flex;align-items:center;border-radius:var(--r);font-size:var(--t1);font-weight:700}
+.dec-auto{background:var(--em);color:var(--cream)}
+.dec-auto .dec-tag{background:var(--mint);color:var(--deep)}
+.dec-auto .dec-why{color:var(--mint)}
+.dec-auto .dec-checks li{background:var(--emc);color:var(--cream)}
+.btn.out-cream{flex:none;border-color:var(--cream);color:var(--cream)}
+.dec-ask{background:var(--sf1);color:var(--deep);border:1.5px solid var(--sage)}
+.dec-ask .dec-tag{background:var(--surf);color:var(--em);border:1.5px solid var(--em)}
+.dec-ask .dec-why{color:var(--deep)}
+.dec-ask .dec-checks li{background:var(--surf);color:var(--em);border:1px solid var(--line-em)}
+.dec-note{font-size:var(--t1);color:var(--muted);line-height:1.4}
+.dec-note[hidden]{display:none}
+.dec-a{display:flex;gap:12px;flex:none}
+.dec-a .btn{min-height:72px;font-size:var(--t3)}
+.dec-a .btn.primary{min-width:180px;justify-content:space-between}
+.stage-card{display:grid;grid-template-columns:1fr;gap:16px;margin-bottom:24px}
+.stg-main{background:var(--surf);border:1.5px solid var(--line);border-radius:var(--r);padding:20px 24px;display:flex;flex-direction:column;gap:4px}
+.stg-h{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+.stg-h h2{font-size:var(--t3);font-weight:900;color:var(--em)}
+.srow{display:grid;grid-template-columns:minmax(110px,1fr) minmax(130px,1fr) 2fr 40px;align-items:center;gap:12px;min-height:56px;border-top:1px solid var(--line)}
+.s-name{font-weight:700}
+.s-val b{color:var(--em)}
+.sbar{position:relative;height:16px;border-radius:var(--r);background:var(--acc);overflow:hidden}
+.sfill{position:absolute;inset-block:0;inset-inline-start:0;background:var(--em);border-radius:var(--r)}
+.sband{position:absolute;inset-block:0;border:2px dashed var(--deep);border-radius:var(--r)}
+.s-ok{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-weight:900}
+.s-ok.on{background:var(--em);border-color:var(--em);color:var(--cream)}
+.stg-side{background:var(--surf);border:1.5px solid var(--line);border-radius:var(--r);padding:20px 24px;display:flex;flex-direction:column;gap:12px;align-self:start}
+.stg-side.ask{background:var(--sf1);border-color:var(--sage)}
+.stg-side .dec-tag{background:var(--surf);color:var(--em);border:1.5px solid var(--em)}
+.stg-side b{font-size:var(--t3);font-weight:900;line-height:1.25}
+.stg-side .btn{width:100%;justify-content:space-between}
+.stg-side .btn.primary{min-height:72px;font-size:var(--t3)}
+@media (min-width:900px){ .stage-card{grid-template-columns:1.8fr 1fr} }
+body.is-demo .pv-banner#demoBanner{border-style:dashed}
 
 /* ---------- רודימנטים (cream) ---------- */
 .rud-layout{display:grid;grid-template-columns:1fr;gap:24px}
@@ -262,6 +334,9 @@ textarea.tin{border-radius:var(--r);min-height:72px}
 .install{margin-top:12px}
 #googleBtn{min-height:44px;margin-bottom:8px}
 
+/* ---------- boot check (index.html): shown only when a script failed to load twice ---------- */
+.boot-err{position:fixed;inset-inline:16px;top:16px;z-index:70;padding:16px;border-radius:var(--r);background:var(--deep);color:var(--cream);font-weight:700;text-align:center}
+
 /* ---------- dialog + toast ---------- */
 .modal{position:fixed;inset:0;z-index:50;background:rgba(11,63,49,.55);display:grid;place-items:center;padding:16px}
 .modal-box{background:var(--cream);color:var(--deep);border-radius:var(--r);padding:24px;width:min(520px,100%);display:flex;flex-direction:column;gap:16px;max-height:90dvh;overflow:auto}
@@ -292,7 +367,156 @@ body:is([data-route=practice],[data-route=baseline]) .toast{bottom:16px}
   .b-ans#bConfirm{grid-template-columns:1fr}
   .rate{min-height:56px;font-size:var(--t2)}
   .sugg{flex-direction:column;align-items:stretch;padding:12px}
+  .dec{flex-direction:column;align-items:stretch;padding:16px}
+  .dec-a{flex-direction:column}
+  .srow{grid-template-columns:1fr auto;grid-template-areas:"n ok" "v v" "b b"}
+  .srow .s-name{grid-area:n}.srow .s-ok{grid-area:ok}.srow .s-val{grid-area:v}.srow .sbar,.srow .s-note{grid-area:b}
+  .blk-m{min-width:56px;padding:0 10px}.blk-m b{font-size:var(--t3)}
+  .w-meta .skip{min-height:44px;padding:0 12px;font-size:var(--t1)}
   .stickbox{font-size:var(--t2)}
   .kv dd{font-size:var(--t3)}
   .work{padding-bottom:16px}
+}
+
+/* =====================================================================
+   Responsive fit for the two playing screens (practice + baseline): nothing to scroll while playing, at any
+   size from 375x667 phones to desktops, landscape phones included. Every tap target is at least 64px (a stick
+   in hand). Sizes follow the viewport height (dvh, clamp) and a short-height / landscape layout.
+   ===================================================================== */
+.work{height:100dvh;min-height:0;overflow:hidden;padding:clamp(12px,2.4dvh,24px) var(--gut);gap:clamp(6px,1.2dvh,12px)}
+.w-top{flex:none}
+.w-row1 h1{font-size:clamp(22px,4.4dvh,40px)}
+.w-meta .skip,.ib{min-height:64px;height:64px}
+.ib{width:64px}
+.w-meta .skip{min-width:64px}
+.bpm{font-size:clamp(64px,22dvh,200px)}
+.bpm-u{font-size:clamp(14px,2.4dvh,22px);margin-top:2px}
+.pad{width:clamp(44px,8dvh,76px);height:clamp(44px,8dvh,76px)}
+.pad i{width:72%;height:72%;font-size:clamp(14px,2.4dvh,22px)}
+.pads::before{height:40%}
+.tb{width:64px;height:64px}
+.play{width:clamp(72px,11dvh,96px);height:clamp(72px,11dvh,96px)}
+.rate{min-height:64px}
+.why .chip{min-height:64px;min-width:64px;padding:0 16px;justify-content:center}
+.dec{flex:none;padding:clamp(12px,2dvh,20px) clamp(16px,2.4vw,24px)}
+.dec .btn,.dec-a .btn{min-height:64px}
+#bSkip{min-height:64px}
+.crit summary{min-height:64px}
+.w-rest,.w-done,.b-ans,.b-foot{flex:none}
+.w-done{overflow:auto;min-height:0}
+/* while rating: the sticking, the long hint and the beat pads step aside; the number shrinks */
+#screen-practice:has(#pRest:not([hidden])) :is(#pStick,.w-what,.tbar){display:none}
+#screen-practice:has(#pRest:not([hidden])) .bpm{font-size:clamp(48px,11dvh,120px)}
+@media (max-height:760px){
+  .w-what{font-size:var(--t1);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .play-lbl{display:none}
+  .stickbox{padding:8px 12px 4px;font-size:var(--t2)}
+  .dec-checks{gap:4px}
+  .dec-checks li{min-height:22px;padding:0 8px;font-size:12px}
+  .dec-t{font-size:var(--t2)}
+  /* a decision card is up: the big number steps aside (the card names the tempo) */
+  #screen-practice:has(.dec:not([hidden])) .w-center{display:none}
+  .rest-q{display:none}
+  .tline{margin-top:4px;min-height:0}
+}
+/* phones (portrait) */
+@media (max-width:640px){
+  :root{--gut:12px}
+  .w-top{flex-wrap:nowrap}
+  .w-row1 .chip.sage{display:none}
+  #pBlockN,#bN{display:none}
+  .w-meta{gap:8px}
+  .w-meta .skip{padding:0 12px;font-size:var(--t1);min-height:64px}
+  .tempo{gap:4px}
+  .tb{width:64px;height:64px;font-size:var(--t2)}
+  .play{width:72px;height:72px;margin:0}
+  .rates{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .b-ans{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .rate{min-height:64px;font-size:var(--t2)}
+  .b-ans .rate{font-size:var(--t1);padding:0 6px}
+  .why{gap:6px;flex-wrap:nowrap}
+  .why-l{display:none}
+  .why .chip{padding:0 10px;font-size:var(--t1);flex:1 1 0}
+  .dec{flex-direction:column;align-items:stretch;gap:8px;padding:12px}
+  .dec-main{gap:4px}
+  .dec-checks{gap:4px}
+  .dec-checks li{min-height:22px;padding:0 8px;font-size:12px}
+  .dec-note{font-size:12px}
+  .dec-a{flex-direction:row}
+  .dec-a .btn{min-height:64px;font-size:var(--t2);padding:0 14px;flex:1 1 0}
+  .dec-a .btn.primary{min-width:0}
+  #screen-practice:has(.dec:not([hidden])) .w-center{display:none}
+  #screen-practice:has(.dec:not([hidden])) .rest-q{display:none}
+  .dec .btn.out-cream{padding:0 12px;font-size:var(--t1)}
+  .dec-why{font-size:var(--t1)}
+  .w-done{max-height:none}
+  .b-foot{align-items:center}
+  .stickbox{font-size:var(--t2)}
+}
+@media (max-width:640px) and (max-height:700px){
+  .bpm{font-size:clamp(56px,17dvh,120px)}
+  .w-what{-webkit-line-clamp:1}
+}
+/* short and wide: landscape phones (812x375, 667x375) and small laptops. Two columns: the tempo, sticking, beat dots
+   and runs on the right; the controls (tempo buttons around the play button) and the ratings on the left. Every
+   control stays fully inside the viewport. While a decision card is up, the big number steps aside for it. */
+@media (max-height:520px) and (min-width:560px){
+  .work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr;
+    column-gap:16px;row-gap:4px;padding:10px var(--gut);
+    grid-template-areas:"top top" "center act" "pads act" "prog act" "runs act" "dec act";align-content:start}
+  .w-top{grid-area:top}
+  .w-center{grid-area:center;margin:0}
+  .w-top .stickbox{font-size:var(--t1);padding:4px 10px 0;margin-top:2px}
+  .pads{grid-area:pads;width:100%;margin:0}
+  .pad{width:36px;height:36px}
+  .pads::before{height:20px;inset-inline:18px}
+  .pad.on::after{display:none}
+  .w-prog{grid-area:prog;width:100%;margin:0}
+  .runs{grid-area:runs;width:100%}
+  .run{min-height:28px;padding:0 10px}
+  .w-ctl,.w-rest,#bRung,#bConfirm{grid-area:act;width:100%;margin:0;align-self:start}
+  .w-ctl{align-self:center}
+  .b-foot{grid-area:dec;width:100%}
+  .dec{grid-area:dec;margin:0;align-self:start}
+  .w-done{grid-area:act}
+  .w-what{display:none}
+  .w-row1 h1{font-size:var(--t3)}
+  .bpm{font-size:clamp(56px,20dvh,96px)}
+  .bpm-u,.bpm-sub{display:inline;font-size:var(--t1)}
+  /* tempo buttons in a block: −5/−2/−1 on the left, +5/+2/+1 on the right, play in the middle */
+  .tempo{display:grid;grid-template-columns:64px auto 64px;grid-auto-rows:64px;gap:6px 14px;align-items:center;justify-content:center;
+    grid-template-areas:"m5 play p5" "m2 play p2" "m1 play p1"}
+  .tempo .play{grid-area:play;margin:0;width:88px;height:88px}
+  .tb[data-adj="-5"],.tb[data-badj="-5"]{grid-area:m5}.tb[data-adj="5"],.tb[data-badj="5"]{grid-area:p5}
+  .tb[data-adj="-2"]{grid-area:m2;display:block}.tb[data-adj="2"]{grid-area:p2;display:block}
+  .tb[data-adj="-1"],.tb[data-badj="-1"]{grid-area:m1}.tb[data-adj="1"],.tb[data-badj="1"]{grid-area:p1}
+  #screen-baseline .tempo{grid-template-areas:"m5 play p5" "m1 play p1"}
+  #screen-baseline .w-ctl{grid-area:act}
+  #screen-baseline #bRung,#screen-baseline #bConfirm{grid-area:dec}
+  .play-lbl{display:none}
+  /* rating rest */
+  #screen-practice:has(#pRest:not([hidden])) .bpm{font-size:clamp(40px,12dvh,64px)}
+  #screen-practice:has(#pRest:not([hidden])) .pads{display:none}
+  /* a decision card is up: it takes the whole right column; the run line and the runs move under the ratings */
+  #screen-practice:has(.dec:not([hidden])){grid-template-rows:auto auto auto auto 1fr;
+    grid-template-areas:"top top" "dec act" "dec prog" "dec runs" "dec ."}
+  #screen-practice:has(.dec:not([hidden])) .w-center{display:none}
+  .rates{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}
+  .b-ans{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
+  #bConfirm{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .b-ans .rate{font-size:var(--t1);padding:0 6px}
+  .why{flex-wrap:nowrap;gap:6px}
+  .why-l{display:none}
+  .why .chip{flex:1 1 0;padding:0 6px;font-size:var(--t1);min-width:0}
+  .w-rest{gap:8px}
+  .btn.wide{min-height:64px}
+  .dec{flex-direction:column;align-items:stretch;gap:6px;padding:10px 12px}
+  .dec-main{gap:4px}
+  .dec-t{font-size:var(--t2)}
+  .dec-why,.dec-note{font-size:var(--t1);line-height:1.3}
+  .dec-checks{gap:4px}
+  .dec-checks li{min-height:22px;padding:0 8px;font-size:12px}
+  .dec-a{flex-direction:row}
+  .dec-a .btn{flex:1 1 auto;min-width:96px;font-size:var(--t2);padding:0 12px}
+  .tline{font-size:var(--t1);margin-top:2px}
 }

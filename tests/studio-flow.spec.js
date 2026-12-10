@@ -112,21 +112,22 @@ test.describe('30-minute session', () => {
     await seed(page, { ...legacy(), ...studio({ b: BASES }) });
   });
 
-  test('block by block: ratings, reasons, approve a raise → the next session uses it; legacy records deep-equal', async ({ page }) => {
+  test('hybrid session: blocks save on end, runs rate → auto raise + undo, skip moves time, broke drops 5, pain stops; legacy deep-equal', async ({ page }) => {
     await open(page);
     const before = await snapshot(page);
-    await expect(page.locator('#tStartT')).toHaveText('התחל אימון');
     await page.click('#tStart');
     await expect(page).toHaveURL(/#practice$/);
-    await expect(page.locator('.bnav')).toBeHidden();                     // full screen, no nav
+    await expect(page.locator('.bnav')).toBeHidden();
     await expect(page.locator('#pBlock')).toHaveText('חימום');
     await expect(page.locator('#pBpm')).toHaveText('45');
+    await expect(page.locator('#pSkip')).toBeVisible();
 
-    // 1 warm-up: a rating, but never a tempo suggestion outside the rudiments block
+    // 1 warm-up (4 min): saved as completed the moment it ends, before any rating; no tempo advice
     await playStep(page);
-    await expect(page.locator('#pRest')).toBeVisible();
+    expect(await rt(page, () => window.RT.studio.list('a').map((x) => [x.key, x.manual || false]))).toEqual([['warmup', false]]);
     await page.click('#pRest [data-rate="clean"]');
-    await expect(page.locator('#pSugg')).toBeHidden();
+    await expect(page.locator('#pAuto')).toBeHidden();
+    await expect(page.locator('#pAsk')).toBeHidden();
     await page.click('#pNext');
 
     // 2 technique: left unrated, the rest runs out and the next block starts by itself
@@ -136,86 +137,84 @@ test.describe('30-minute session', () => {
     expect(p.i).toBe(2);
     expect(p.phase).toBe('countin');
 
-    // 3 rudiments, single at 70: two clean reps → suggest 74, the rest waits for the answer
-    await expect(page.locator('#pName')).toContainText('סינגל סטרוק');
-    await expect(page.locator('#pStick .sg')).not.toHaveCount(0);
-    p = await playStep(page);
-    expect(p.rec.reps).toBeGreaterThanOrEqual(2);
+    // 3 weak-hand block at 50: 16-bar runs. Run 1 clean → stay; run 2 clean → auto raise 50 → 54 (≤ clean max 70)
+    await expect(page.locator('#pName')).toHaveText('סינגל מיד חלשה');
+    await page.clock.fastForward(countIn(50));
+    await page.clock.fastForward(16 * 4800 + 300);
+    p = await P(page);
+    expect(p).toMatchObject({ phase: 'rest', restKind: 'run' });
     await page.click('#pRest [data-rate="clean"]');
-    await expect(page.locator('#pSuggT')).toHaveText('נקי פעמיים ברצף ← מציע להעלות ל־74');
-    await expect(page.locator('#pApprove')).toBeVisible();
+    await expect(page.locator('#pSuggT')).toContainText('עוד ריצה נקייה אחת');
+    await page.click('#pNext');
+    await page.clock.fastForward(countIn(50));
+    await page.clock.fastForward(16 * 4800 + 300);
+    await page.click('#pRest [data-rate="clean"]');
+    await expect(page.locator('#pAuto')).toBeVisible();
+    await expect(page.locator('#pAutoTag')).toHaveText('עלה לבד');
+    await expect(page.locator('#pAutoT')).toHaveText('הטמפו עלה מ־50 ל־54');
+    await expect(page.locator('#pAutoChecks li')).toHaveCount(4);
+    await expect(page.locator('#pBpm')).toHaveText('54');
+    await expect(page.locator('#pRuns li')).toHaveCount(2);
+    // one tap undo: a new record sends it back, the change stays
+    await page.click('#pUndo');
+    await expect(page.locator('#pBpm')).toHaveText('50');
+    await expect(page.locator('#pAuto')).toBeHidden();
+
+    // skip the rest of the block: no tempo effect, time moves to the next rudiment block (double)
+    const left = await rt(page, () => { const P = window.__rt.P(); return Math.round(P.step.sec - P.elapsed / 1000); });
+    await page.click('#pSkip');
+    p = await P(page);
+    expect(p).toMatchObject({ i: 3, phase: 'ready' });
+    expect(p.step.key).toBe('rudiment:double');
+    expect(p.step.sec).toBe(240 + left);
+
+    // 4 double at 60: broke → drops 5 by itself (brown only on the rating, emerald strip says "ירד לבד")
+    await page.click('#pPlay');
+    await page.clock.fastForward(countIn(60));
+    await page.clock.fastForward(16 * 4000 + 300);
+    await page.click('#pRest [data-rate="broke"]');
+    await expect(page.locator('#pAutoTag')).toHaveText('ירד לבד');
+    await expect(page.locator('#pAutoT')).toHaveText('הטמפו ירד מ־60 ל־55');
+    await page.click('#pSkip');      // the rated run stays; the rest of the block is skipped
+    // 5 para: skipped from "ready"; its time goes to flam (the next rudiment block), never into the cool-down
+    const paraSec = (await P(page)).step.sec;
+    expect(paraSec).toBeGreaterThan(180);                                 // double's leftover moved here
+    await page.click('#pSkip');
+    p = await P(page);
+    expect(p.step.key).toBe('rudiment:flam');
+    expect(p.step.sec).toBe(180 + paraSec);
+    // 6 flam: pain stops the session for today
+    await page.click('#pPlay');
+    await page.clock.fastForward(countIn(50));
+    await page.clock.fastForward(16 * 4800 + 300);
+    await page.click('#pWhy [data-why="pain"]');
+    await page.click('#pRest [data-rate="ok"]');
+    await expect(page.locator('#pSuggT')).toContainText('כאב');
+    await expect(page.locator('#pNextT')).toHaveText('סיום להיום');
     await page.clock.fastForward(60000);
     expect((await P(page)).phase).toBe('rest');                           // held until Paul answers
-    await page.click('#pApprove');
-    await expect(page.locator('#pSuggT')).toContainText('אושר');
-    await page.click('#pNext');
-
-    // 4 rudiments, para at 65: clean with a reason chip → stay, never a raise
-    p = await playStep(page);
-    await page.click('#pWhy [data-why="tension"]');
-    await page.click('#pRest [data-rate="clean"]');
-    await expect(page.locator('#pSuggT')).toContainText('נשארים ב־65');
-    await expect(page.locator('#pApprove')).toBeHidden();
-    // switching to "נשבר" offers a lower tempo; Paul can dismiss it
-    await page.click('#pRest [data-rate="broke"]');
-    await expect(page.locator('#pSuggT')).toHaveText('נשבר ← מציע לרדת ל־60');
-    await page.click('#pDismiss');
-    await page.click('#pNext');
-
-    // 5 tempo ladder: +5 every 90 s, the last minute drops 25 below the top
-    p = await P(page);
-    if (p.phase === 'countin') await page.clock.fastForward(countIn(p.bpm));
-    expect((await P(page)).ladder).toMatchObject({ base: 70, top: 70 });
-    await advance(page, 95000);
-    expect((await P(page)).bpm).toBe(75);
-    await page.click('#pHold');                                           // "not clean yet": stay on this rung
-    await advance(page, 90000);
-    expect((await P(page)).bpm).toBe(75);
-    await advance(page, 90000);
-    p = await P(page);
-    expect(p.ladder.dropped).toBe(true);
-    expect(p.bpm).toBe(50);                                               // top 75 − 25
-    await advance(page, 26000);                                           // 301 s: the block ends
-    p = await P(page);
-    expect(p.phase).toBe('rest');
-    expect(p.rec).toMatchObject({ block: 'ladder', bpm: 75, ladder: { base: 70, top: 75 } });
-    await page.click('#pRest [data-rate="clean"]');
-    await expect(page.locator('#pSugg')).toBeHidden();
-    await page.click('#pNext');
-
-    // 6 apply, 7 cool-down
-    await playStep(page);
-    await page.click('#pRest [data-rate="ok"]');
-    await page.click('#pNext');
-    await playStep(page);
-    await expect(page.locator('#pNextT')).toHaveText('סיום האימון');
-    await page.clock.fastForward(120000);
-    expect((await P(page)).phase).toBe('rest');                           // the last rest waits
     await page.click('#pNext');
     await expect(page.locator('#pDone')).toBeVisible();
-    await expect(page.locator('#pSum li')).toHaveCount(7);
-    await expect(page.locator('#pLine')).toContainText('השבוע 1 מתוך 5');
+    await expect(page.locator('#pName')).toHaveText('עצרנו להיום');
 
     const s = await rt(page, () => {
       const S = window.RT.studio;
-      return { w: S.list('w').map((x) => [x.done, x.rot, x.stage, x.blocks]), k: S.list('k').length,
-        t: S.list('t').map((x) => [x.rud, x.from, x.to]), single: S.workTempo('single'), para: S.workTempo('para'),
-        day: S.rotation().day, week: S.weekCount() };
+      return { w: S.list('w').map((x) => [x.done, x.stopped, x.skipped]),
+        t: S.list('t').map((x) => [x.rud, x.from, x.to, x.kind, x.auto, x.reason]),
+        u: S.list('u').map((x) => [x.rud, x.revertsTo]),
+        r: S.list('r').map((x) => [x.rud, x.bpm, x.rating, x.clean, x.bars]),
+        y: S.list('y').map((x) => [x.key, x.movedTo]),
+        a: S.list('a').map((x) => x.key),
+        weak: S.workTempo('weak'), double: S.workTempo('double'), flam: S.workTempo('flam') };
     });
-    expect(s.w).toEqual([[true, 1, 1, 7]]);
-    expect(s.k).toBe(7);
-    expect(s.t).toEqual([['single', 70, 74]]);
-    expect(s.single).toBe(74);
-    expect(s.para).toBe(65);                                              // dismissed: unchanged
-    expect(s.day).toBe(2);
-    expect(s.week).toBe(1);
+    expect(s.w).toEqual([[false, 'pain', 3]]);
+    expect(s.t).toEqual([['weak', 50, 54, 'raise', true, 'clean-twice'], ['double', 60, 55, 'down', true, 'broke']]);
+    expect(s.u).toEqual([['weak', 50]]);
+    expect(s.r).toEqual([['weak', 50, 'clean', true, 16], ['weak', 50, 'clean', true, 16], ['double', 60, 'broke', false, 16], ['flam', 50, 'ok', false, 16]]);
+    expect(s.y).toEqual([['rudiment:weak', 'rudiment:double'], ['rudiment:double', 'rudiment:para'], ['rudiment:para', 'rudiment:flam']]);
+    expect(s.a).toEqual(['warmup', 'technique', 'rudiment:flam']);
+    expect([s.weak, s.double, s.flam]).toEqual([50, 55, 50]);                // undo kept 50; broke dropped 60 → 55
     expect(await snapshot(page)).toEqual(before);                         // legacy records deep-equal
-
-    // the approved tempo flows into the next day-1 session automatically
-    await rt(page, () => { const S = window.RT.studio; for (let i = 0; i < 4; i++) S.put('w', 'x' + i, { date: '2026-12-10T1' + (i + 1) + ':00:00', done: true }); });
-    expect(await rt(page, () => window.RT.studio.todaySession().blocks[2].parts.map((x) => [x.rud, x.bpm]))).toEqual([['single', 74], ['para', 65]]);
-    await page.click('#pBack');
-    await expect(page).toHaveURL(/#today$/);
   });
 
   test('keyboard: Space starts, arrows change tempo (Shift = 5), 1/2/3 rate, Enter continues, Esc asks before leaving', async ({ page }) => {
