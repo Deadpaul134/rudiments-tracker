@@ -191,18 +191,18 @@ function renderPractice(){
   $("pSub").textContent = subTxt(s.subdiv);
   var total = s.sec * 1000, left = Math.max(0, total - P.elapsed);
   $("pProg").style.width = Math.min(100, P.elapsed / total * 100) + "%";
-  var line = "";
+  var line = "", runN = (P.prevRuns || []).length + P.runs.length + 1;   // today's earlier runs of this rudiment count too
   if(P.phase === "ready") line = "לחיצה על נגן מתחילה ספירה של 4 · " + mmss(total);
   else if(P.phase === "countin") line = "ספירה…";
-  else if(runRest) line = "ריצה " + (P.runs.length + 1) + " הסתיימה · נשארו " + mmss(left) + " בבלוק";
+  else if(runRest) line = "ריצה " + runN + " הסתיימה · נשארו " + mmss(left) + " בבלוק";
   else if(blockRest) line = "הבלוק הסתיים";
   else if(s.runs){
     var bars = Math.floor(P.bars);
-    line = "ריצה " + (P.runs.length + 1) + " · תיבה " + Math.min(bars + 1, s.bars) + " מתוך " + s.bars + " · נשארו " + mmss(left);
+    line = "ריצה " + runN + " · תיבה " + Math.min(bars + 1, s.bars) + " מתוך " + s.bars + " · נשארו " + mmss(left);
   } else line = mmss(left);
   if(P.paused) line = "בהשהיה · " + mmss(left);
   $("pLine").textContent = line;
-  var runs = P.runs.slice(); if(P.run && P.run.rating) runs.push(P.run);
+  var runs = (P.prevRuns || []).concat(P.runs); if(P.run && P.run.rating) runs.push(P.run);
   $("pRuns").hidden = !(s.runs && runs.length);
   $("pRuns").innerHTML = runs.map(function(x){ return '<li class="run' + (x.rating ? " r-" + x.rating : "") + '">' + esc(runLabel(x)) + '</li>'; }).join("");
   $("pPlayIcon").innerHTML = (P.phase === "play" || P.phase === "countin") && !P.paused ? PAUSE_SVG : PLAY_SVG;
@@ -236,7 +236,14 @@ function renderPractice(){
       $("pAutoChecks").innerHTML = (d.checks || []).map(function(c){ return '<li>✓ ' + esc(c) + '</li>'; }).join("");
       $("pUndo").textContent = "בטל וחזור ל־" + d.from;
     }
-    if(showAsk){ $("pAskTag").textContent = d.tag; $("pAskT").textContent = d.text; }
+    if(showAsk){
+      $("pAskTag").textContent = d.tag;
+      $("pAskT").textContent = d.title || d.text;
+      $("pAskWhy").textContent = d.text;
+      $("pAskChecks").innerHTML = (d.checks || []).map(function(c){ return '<li>✓ ' + esc(c) + '</li>'; }).join("");
+      $("pAskNote").textContent = d.note || "";
+      $("pAskNote").hidden = !d.note;
+    }
     var last = P.i >= P.steps.length - 1 && (blockRest || P.blockOver);
     $("pNextT").textContent = P.stopped ? "סיום להיום" : last ? "סיום האימון" : (P.restHold ? "המשך" : "המשך · " + Math.ceil(P.restLeft / 1000));
   }

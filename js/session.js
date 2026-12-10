@@ -43,7 +43,7 @@ function begin(){
   var i0 = 0; while(i0 < steps.length && prog[steps[i0].key]) i0++;
   if(i0 >= steps.length) i0 = 0;
   P = {phase:"ready", steps:steps, i:i0, plan:plan, id:S.uid("w_"), startedAt:S.iso(), bpm:0, elapsed:0, bars:0, last:0,
-    paused:false, restLeft:0, restHold:false, restKind:"", rec:null, run:null, dec:null, runs:[], results:[], why:[], stopped:"", resumed:i0, sugg:null};
+    paused:false, restLeft:0, restHold:false, restKind:"", rec:null, run:null, dec:null, runs:[], prevRuns:[], results:[], why:[], stopped:"", resumed:i0, sugg:null};
   setupStep();
   emit();
   return P;
@@ -52,7 +52,15 @@ function setupStep(){
   var s = cur(); if(!s) return;
   if(s.runs) s.bpm = S.workTempo(s.rud);     // a tempo change earlier today flows into the block
   P.bpm = s.bpm; P.elapsed = 0; P.bars = 0; P.rec = null; P.run = null; P.dec = null; P.sugg = null; P.why = []; P.runs = []; P.restKind = "";
+  P.prevRuns = s.runs ? todaysRuns(s.rud) : [];
   metro.setBpm(P.bpm); metro.setSub(subN(s.subdiv));
+}
+// runs of this rudiment already played today (an earlier, interrupted session or a resume): they count toward the
+// streak, so the run counter and the runs strip show them too
+function todaysRuns(rud){
+  var day = S.pDay();
+  return S.list("r").filter(function(x){ return x.rud === rud && x.block === "rudiment" && S.pDay(x.date) === day; })
+    .map(function(x){ return {bpm:+x.bpm, rating:x.rating || null, clean:!!x.clean, bars:+x.bars || 0, why:(x.why || []).slice()}; });
 }
 function startStep(){
   var s = cur(); if(!s) return;

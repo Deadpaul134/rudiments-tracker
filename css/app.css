@@ -180,6 +180,8 @@ textarea.tin{border-radius:var(--r);min-height:72px}
 .b-ans#bConfirm{grid-template-columns:repeat(2,minmax(0,1fr))}
 .rate{min-height:72px;border-radius:var(--r);border:2px solid var(--em);background:transparent;color:var(--em);font-size:var(--t3);font-weight:900;padding:0 12px;line-height:1.2}
 .rate.r-clean{background:var(--em);color:var(--cream)}
+/* practice rating row: all three are outline until one is picked; only the picked one is filled */
+#pRest .rate.r-clean:not(.on){background:transparent;color:var(--em)}
 .rate.r-broke{border-color:var(--miss);color:var(--miss)}
 .rate.on{outline:3px solid var(--deep);outline-offset:3px}
 .rate.r-ok.on{background:var(--sf1)}
@@ -246,6 +248,10 @@ textarea.tin{border-radius:var(--r);min-height:72px}
 .btn.out-cream{flex:none;border-color:var(--cream);color:var(--cream)}
 .dec-ask{background:var(--sf1);color:var(--deep);border:1.5px solid var(--sage)}
 .dec-ask .dec-tag{background:var(--surf);color:var(--em);border:1.5px solid var(--em)}
+.dec-ask .dec-why{color:var(--deep)}
+.dec-ask .dec-checks li{background:var(--surf);color:var(--em);border:1px solid var(--line-em)}
+.dec-note{font-size:var(--t1);color:var(--muted);line-height:1.4}
+.dec-note[hidden]{display:none}
 .dec-a{display:flex;gap:12px;flex:none}
 .dec-a .btn{min-height:72px;font-size:var(--t3)}
 .dec-a .btn.primary{min-width:180px;justify-content:space-between}
@@ -405,8 +411,11 @@ body:is([data-route=practice],[data-route=baseline]) .toast{bottom:16px}
   .w-what{font-size:var(--t1);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .play-lbl{display:none}
   .stickbox{padding:8px 12px 4px;font-size:var(--t2)}
-  .dec-checks{display:none}
+  .dec-checks{gap:4px}
+  .dec-checks li{min-height:22px;padding:0 8px;font-size:12px}
   .dec-t{font-size:var(--t2)}
+  /* a decision card is up: the big number steps aside (the card names the tempo) */
+  #screen-practice:has(.dec:not([hidden])) .w-center{display:none}
   .rest-q{display:none}
   .tline{margin-top:4px;min-height:0}
 }
@@ -428,10 +437,16 @@ body:is([data-route=practice],[data-route=baseline]) .toast{bottom:16px}
   .why{gap:6px;flex-wrap:nowrap}
   .why-l{display:none}
   .why .chip{padding:0 10px;font-size:var(--t1);flex:1 1 0}
-  .dec{flex-direction:row;align-items:center;padding:12px}
+  .dec{flex-direction:column;align-items:stretch;gap:8px;padding:12px}
+  .dec-main{gap:4px}
+  .dec-checks{gap:4px}
+  .dec-checks li{min-height:22px;padding:0 8px;font-size:12px}
+  .dec-note{font-size:12px}
   .dec-a{flex-direction:row}
-  .dec-a .btn{min-height:64px;font-size:var(--t2);padding:0 14px}
+  .dec-a .btn{min-height:64px;font-size:var(--t2);padding:0 14px;flex:1 1 0}
   .dec-a .btn.primary{min-width:0}
+  #screen-practice:has(.dec:not([hidden])) .w-center{display:none}
+  #screen-practice:has(.dec:not([hidden])) .rest-q{display:none}
   .dec .btn.out-cream{padding:0 12px;font-size:var(--t1)}
   .dec-why{font-size:var(--t1)}
   .w-done{max-height:none}
@@ -442,37 +457,66 @@ body:is([data-route=practice],[data-route=baseline]) .toast{bottom:16px}
   .bpm{font-size:clamp(56px,17dvh,120px)}
   .w-what{-webkit-line-clamp:1}
 }
-/* short and wide: landscape phones and small laptops. Two columns: the tempo on one side, the controls on the other */
+/* short and wide: landscape phones (812x375, 667x375) and small laptops. Two columns: the tempo, sticking, beat dots
+   and runs on the right; the controls (tempo buttons around the play button) and the ratings on the left. Every
+   control stays fully inside the viewport. While a decision card is up, the big number steps aside for it. */
 @media (max-height:520px) and (min-width:560px){
-  .work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto auto auto auto 1fr;column-gap:20px;row-gap:6px;
-    grid-template-areas:"top top" "center act" "prog act" "runs act" "dec act";align-content:start}
+  .work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr;
+    column-gap:16px;row-gap:4px;padding:10px var(--gut);
+    grid-template-areas:"top top" "center act" "pads act" "prog act" "runs act" "dec act";align-content:start}
   .w-top{grid-area:top}
   .w-center{grid-area:center;margin:0}
-  .pads{display:none}
+  .w-top .stickbox{font-size:var(--t1);padding:4px 10px 0;margin-top:2px}
+  .pads{grid-area:pads;width:100%;margin:0}
+  .pad{width:36px;height:36px}
+  .pads::before{height:20px;inset-inline:18px}
+  .pad.on::after{display:none}
   .w-prog{grid-area:prog;width:100%;margin:0}
   .runs{grid-area:runs;width:100%}
+  .run{min-height:28px;padding:0 10px}
   .w-ctl,.w-rest,#bRung,#bConfirm{grid-area:act;width:100%;margin:0;align-self:start}
-  #screen-baseline .w-ctl{grid-area:center;align-self:end}
-  #screen-baseline .w-center{grid-area:prog}
-  #screen-baseline .w-prog{grid-area:runs}
+  .w-ctl{align-self:center}
   .b-foot{grid-area:dec;width:100%}
   .dec{grid-area:dec;margin:0;align-self:start}
   .w-done{grid-area:act}
-  #pStick,.w-what{display:none}
+  .w-what{display:none}
   .w-row1 h1{font-size:var(--t3)}
-  .bpm{font-size:clamp(56px,20dvh,110px)}
-  #screen-practice:has(#pRest:not([hidden])) .bpm{font-size:clamp(44px,14dvh,80px)}
+  .bpm{font-size:clamp(56px,20dvh,96px)}
   .bpm-u,.bpm-sub{display:inline;font-size:var(--t1)}
+  /* tempo buttons in a block: −5/−2/−1 on the left, +5/+2/+1 on the right, play in the middle */
+  .tempo{display:grid;grid-template-columns:64px auto 64px;grid-auto-rows:64px;gap:6px 14px;align-items:center;justify-content:center;
+    grid-template-areas:"m5 play p5" "m2 play p2" "m1 play p1"}
+  .tempo .play{grid-area:play;margin:0;width:88px;height:88px}
+  .tb[data-adj="-5"],.tb[data-badj="-5"]{grid-area:m5}.tb[data-adj="5"],.tb[data-badj="5"]{grid-area:p5}
+  .tb[data-adj="-2"]{grid-area:m2;display:block}.tb[data-adj="2"]{grid-area:p2;display:block}
+  .tb[data-adj="-1"],.tb[data-badj="-1"]{grid-area:m1}.tb[data-adj="1"],.tb[data-badj="1"]{grid-area:p1}
+  #screen-baseline .tempo{grid-template-areas:"m5 play p5" "m1 play p1"}
+  #screen-baseline .w-ctl{grid-area:act}
+  #screen-baseline #bRung,#screen-baseline #bConfirm{grid-area:dec}
+  .play-lbl{display:none}
+  /* rating rest */
+  #screen-practice:has(#pRest:not([hidden])) .bpm{font-size:clamp(40px,12dvh,64px)}
+  #screen-practice:has(#pRest:not([hidden])) .pads{display:none}
+  /* a decision card is up: it takes the whole right column; the run line and the runs move under the ratings */
+  #screen-practice:has(.dec:not([hidden])){grid-template-rows:auto auto auto auto 1fr;
+    grid-template-areas:"top top" "dec act" "dec prog" "dec runs" "dec ."}
+  #screen-practice:has(.dec:not([hidden])) .w-center{display:none}
   .rates{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}
-  .b-ans{grid-template-columns:1fr;gap:6px;width:100%}
+  .b-ans{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
+  #bConfirm{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .b-ans .rate{font-size:var(--t1);padding:0 6px}
   .why{flex-wrap:nowrap;gap:6px}
   .why-l{display:none}
-  .why .chip{flex:1 1 0;padding:0 8px;font-size:var(--t1)}
+  .why .chip{flex:1 1 0;padding:0 6px;font-size:var(--t1);min-width:0}
   .w-rest{gap:8px}
   .btn.wide{min-height:64px}
-  .dec{flex-direction:column;align-items:stretch;gap:8px;padding:12px}
+  .dec{flex-direction:column;align-items:stretch;gap:6px;padding:10px 12px}
+  .dec-main{gap:4px}
+  .dec-t{font-size:var(--t2)}
+  .dec-why,.dec-note{font-size:var(--t1);line-height:1.3}
+  .dec-checks{gap:4px}
+  .dec-checks li{min-height:22px;padding:0 8px;font-size:12px}
   .dec-a{flex-direction:row}
   .dec-a .btn{flex:1 1 auto;min-width:96px;font-size:var(--t2);padding:0 12px}
-  .dec-why,.dec-checks{display:none}
-  .tline{font-size:var(--t1)}
+  .tline{font-size:var(--t1);margin-top:2px}
 }

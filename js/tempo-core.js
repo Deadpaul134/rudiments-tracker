@@ -178,8 +178,15 @@ function make(PLAN){
     var record = up > ceil, jump = by >= 8, need = record ? "record" : jump ? "jump" : null;
     var d = {kind:"raise", auto:!need, need:need, from:bpm, to:up, by:by, reason:"clean-twice", streak:s, cleanMax:ceil,
       checks:["2 חזרות נקיות של 16 תיבות", "בלי מתח", "בלי עצירות", "בלי כאב"]};
-    if(need === "record"){ d.tag = "דורש אישור · שיא חדש"; d.text = "נקי פעמיים ב־" + bpm + " ← להעלות ל־" + up + ", מעל המקסימום הנקי"; }
-    else if(need === "jump"){ d.tag = "דורש אישור · קפיצה של " + by; d.text = "נקי פעמיים ב־" + bpm + " ← לקפוץ ל־" + up + " (רחוק מהמקסימום הנקי " + ceil + ")"; }
+    if(need === "record"){
+      d.tag = "דורש אישור · שיא חדש"; d.title = "להעלות מ־" + bpm + " ל־" + up + "?";
+      d.text = "נקי פעמיים ב־" + bpm + " ← להעלות ל־" + up + ", מעל המקסימום הנקי";
+      d.note = "עד המקסימום הנקי (" + ceil + ") הטמפו עולה לבד; מעליו זה שיא חדש ומחכה לאישור";
+    } else if(need === "jump"){
+      d.tag = "דורש אישור · קפיצה של " + by; d.title = "לקפוץ מ־" + bpm + " ל־" + up + "?";
+      d.text = "נקי פעמיים ב־" + bpm + " ← לקפוץ ל־" + up + " (רחוק מהמקסימום הנקי " + ceil + ")";
+      d.note = "צעדים של 2 או 4 עולים לבד; קפיצה של 8 מחכה לאישור";
+    }
     else { d.title = "הטמפו עלה מ־" + bpm + " ל־" + up; d.text = "נקי פעמיים ב־" + bpm + " ← עולים " + by + ", עדיין מתחת למקסימום הנקי " + ceil; }
     return d;
   }
