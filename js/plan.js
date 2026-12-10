@@ -135,6 +135,30 @@ var REASONS = [
   {id:"pain", name:"כאב"}
 ];
 
+/* Adaptive session (direction C, "hybrid"): the app builds each 30-minute session from the data (js/tempo-core.js
+   buildSession). Fixed bookends, then rudiment blocks that share the pool by need (allocateMinutes). */
+var ADAPTIVE = {
+  total: 30, warmMin: 4, techMin: 3, coolMin: 3, minBlock: 3, bars: 16,
+  techBpm: 70, coolBpm: 60,
+  eighthScore: 15,       // an eighth-note rudiment can't be compared to the 16th-note leader: fixed weight
+  scorePlus: 10,         // need = leader clean max − clean max + 10
+  weakestX: 1.5,         // the weakest 16th-note rudiment gets ×1.5
+  handGapBonus: 10,      // the weak-hand block gets +10 when the hand gap is at least…
+  handGapFrom: 10,       // …this many BPM
+  // candidates per stage; "single" plays only when it is not the leader (the strongest 16th-note rudiment)
+  pool: {1:["double","weak","para","flam","single"], 2:["single7","dpara","r5","flamtap","weak","single"],
+    3:["sdd","r6","r13","flammill","weak","single"], 4:["fpara","triple","r17","pataflafla","weak","single"]}
+};
+/* Stage advance is performance based (not by month). A stage ends when every core rudiment gained at least `gain`
+   BPM of clean max since the stage started, the hands are within `handGap` BPM, and `minDays` passed. The app only
+   SUGGESTS the move; the stage changes after Paul approves (a "g" record). Stages 2–3 use their own core rudiments
+   (a sensible guess, to be confirmed); stage 4 is the last one (its exit is a repeat of the baseline test). */
+var STAGE_GATES = {
+  1: {core:["single","double","para"], gain:10, band:[10,15], handGap:5, minDays:21},
+  2: {core:["single7","dpara","r5"], gain:10, band:[10,15], handGap:5, minDays:21},
+  3: {core:["sdd","r6","r13"], gain:10, band:[10,15], handGap:5, minDays:21}
+};
+
 /* Forecast: two starting points from the plan (estimates, not promises), 16ths, months 1/3/6/12 */
 var FORECAST = {
   months: [1,3,6,12],
@@ -154,7 +178,7 @@ var FORECAST = {
 var GOAL = {name:"Caravan", quarter:142, note:"יעד ארוך: Caravan, רבע = 142"};
 
 RT.PLAN = {S8:S8, S16:S16, RUDIMENTS:RUDIMENTS, RUD:RUD, TIERS:TIERS, BLOCKS:BLOCKS, LADDER:LADDER, ROTATION:ROTATION,
-  CHECK_ORDER:CHECK_ORDER, STAGES:STAGES, BASELINE:BASELINE, RAISE:RAISE, REASONS:REASONS, FORECAST:FORECAST, GOAL:GOAL,
-  SESSION_MIN: BLOCKS.reduce(function(a,b){ return a+b.min; },0), WEEK_GOAL:5};
+  CHECK_ORDER:CHECK_ORDER, STAGES:STAGES, ADAPTIVE:ADAPTIVE, STAGE_GATES:STAGE_GATES, BASELINE:BASELINE, RAISE:RAISE, REASONS:REASONS, FORECAST:FORECAST, GOAL:GOAL,
+  SESSION_MIN: ADAPTIVE.total, WEEK_GOAL:5};
 if(typeof module === "object" && module && module.exports) module.exports = RT.PLAN;
 })();
