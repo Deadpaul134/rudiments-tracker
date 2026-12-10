@@ -21,7 +21,7 @@ async function serveApp(page, env, hook) {
     return route.fulfill({ status: 200, contentType: TYPES[path.extname(file)] || 'application/octet-stream', body: fs.readFileSync(file) });
   });
 }
-async function open(page, hash = 'home') {
+async function open(page, hash = 'today') {
   await page.goto(ORIGIN + '/#' + hash);
   await page.waitForFunction(() => !!window.__rt);
 }
@@ -29,6 +29,7 @@ async function open(page, hash = 'home') {
 // Seed localStorage once per tab (marker in window.name, which survives reloads), so reloads keep what the app saved.
 async function seed(page, items) {
   await page.addInitScript((items) => {
+    window.__rtHostOverride = 'rudiments-tracker.pages.dev'; // app.test stands in for production: sync may push
     if (window.name === '__seeded') return;
     localStorage.clear();
     for (const [k, v] of Object.entries(items)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));

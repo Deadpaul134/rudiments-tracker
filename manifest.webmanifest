@@ -1,15 +1,15 @@
 {
   "name": "מעקב רודימנטים",
   "short_name": "רודימנטים",
-  "description": "מעקב רודימנטים – תרגול יומי, מדידה שבועית והתקדמות בתופים.",
+  "description": "מעקב רודימנטים – תוכנית של 30 דקות, 5 ימים בשבוע, עם מטרונום גדול.",
   "lang": "he",
   "dir": "rtl",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f6f0e8",
-  "theme_color": "#de7a60",
+  "background_color": "#0E4D3C",
+  "theme_color": "#0E4D3C",
   "orientation": "any",
   "display_override": ["standalone"],
   "icons": [

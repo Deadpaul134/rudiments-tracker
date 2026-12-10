@@ -1,803 +1,657 @@
-/* Screens: router, home, progress, library, settings, theme, focus mode, keyboard, dialogs. */
+/* Tempo Studio screens: router, Today (emerald), practice and baseline (cream, full screen), rudiments, settings,
+   dialogs, keyboard, PWA install. Data lives in js/data.js (legacy, read-only here) and js/studio.js (new kinds). */
 (function(){
 "use strict";
-var RT = window.RT, esc = RT.esc, P = RT.P, M = RT.M;
+var RT = window.RT, PLAN = RT.PLAN, S = RT.studio, esc = RT.esc, SES = RT.session, BL = RT.baseline;
 function $(id){ return document.getElementById(id); }
 function el(tag, attrs, html){
-  var n=document.createElement(tag);
-  if(attrs) for(var k in attrs){ if(k==="class") n.className=attrs[k]; else n.setAttribute(k,attrs[k]); }
-  if(html!=null) n.innerHTML=html;
+  var n = document.createElement(tag);
+  if(attrs) for(var k in attrs){ if(k === "class") n.className = attrs[k]; else n.setAttribute(k, attrs[k]); }
+  if(html != null) n.innerHTML = html;
   return n;
 }
-var CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
-var DAY_LETTERS=["א׳","ב׳","ג׳","ד׳","ה׳","ו׳","ש׳"];
+var PLAY_SVG = '<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/>';
+var PAUSE_SVG = '<rect x="6" y="5" width="4.2" height="14" rx="1.4"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.4"/>';
+function subTxt(s){ return String(s || "").replace("-", "־"); }
+function rudName(id){ var r = PLAN.RUD[id]; return r ? r.name : (id || ""); }
+function mmss(ms){ return RT.fmtMS(ms); }
 
-/* ======================= theme ======================= */
-function themePref(){ var t=RT.readJSON(RT.KEYS.theme,"system"); return t==="light"||t==="dark"?t:"system"; }
-var mq=window.matchMedia?matchMedia("(prefers-color-scheme: dark)"):null;
-function applyTheme(){
-  var t=themePref(), dark=t==="dark"||(t==="system"&&mq&&mq.matches);
-  document.documentElement.setAttribute("data-theme",dark?"dark":"light");
-  var meta=document.querySelector('meta[name="theme-color"]'); if(meta) meta.content=dark?"#2a221d":"#f6f0e8";
-  document.querySelectorAll("#themeSeg [data-theme-v]").forEach(function(b){ var on=b.dataset.themeV===t; b.classList.toggle("on",on); b.setAttribute("aria-checked",String(on)); });
-  $("themeBtn").setAttribute("aria-pressed",String(dark));
-  $("themeBtn").title=dark?"מעבר לבהיר":"מעבר לכהה";
-  if(document.querySelector("#pgChart")) renderChart();
-}
-function setTheme(t){ RT.writeJSON(RT.KEYS.theme,t); applyTheme(); }
-RT.setTheme=setTheme;
-$("themeBtn").addEventListener("click",function(){ setTheme(document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark"); });
-document.querySelectorAll("#themeSeg [data-theme-v]").forEach(function(b){ b.addEventListener("click",function(){ setTheme(b.dataset.themeV); }); });
-if(mq){ var onMq=function(){ if(themePref()==="system") applyTheme(); }; if(mq.addEventListener) mq.addEventListener("change",onMq); else if(mq.addListener) mq.addListener(onMq); }
+/* ---------- toast ---------- */
+var toastT;
+RT.toast = function(msg){
+  var t = $("toast"); if(!t) return;
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastT); toastT = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+};
+/* sticking in a bracketed box: [ RR LL ] [ RR LL ], accents marked above the note */
+RT.stickHTML = function(s){
+  var str = String((s && s.stick) || s || "").trim(); if(!str) return "";
+  var h = '<span class="stk" dir="ltr">';
+  str.split(/\s+/).forEach(function(g){
+    if(g === "…" || g === "..."){ h += '<span class="sg more">…</span>'; return; }
+    if(!/^[RLrlz>]+$/.test(g)){ h += '<span class="sg txt">' + esc(g) + '</span>'; return; }
+    var inner = "", acc = false;
+    for(var i = 0; i < g.length; i++){
+      var ch = g[i];
+      if(ch === ">"){ acc = true; continue; }
+      if(ch === "z"){ inner += '<i class="bz">z</i>'; continue; }
+      var main = ch === "R" || ch === "L";
+      inner += '<i class="' + ch.toUpperCase() + (main ? "" : " g") + (acc ? " acc" : "") + '">' + ch.toUpperCase() + '</i>';
+      acc = false;
+    }
+    h += '<span class="sg">' + inner + '</span>';
+  });
+  return h + '</span>';
+};
 
 /* ======================= router ======================= */
-var ROUTES=["home","practice","measure","progress","library","settings"];
-var route="home";
+var ROUTES = ["today","rudiments","settings","practice","baseline"];
+var route = "today";
 function go(){
-  var h=(location.hash||"#home").slice(1).split("?")[0];
-  if(ROUTES.indexOf(h)<0) h="home";
-  route=h;
-  document.querySelectorAll(".screen").forEach(function(s){ s.hidden=s.dataset.screen!==h; });
-  var navKey=h==="measure"?"practice":h;
-  document.querySelectorAll(".nav-i").forEach(function(a){ var on=a.dataset.route===navKey; a.classList.toggle("on",on); if(on) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+  var h = (location.hash || "#today").slice(1).split("?")[0];
+  if(h === "home") h = "today";
+  if(ROUTES.indexOf(h) < 0) h = "today";
+  if(h === "practice" && SES.state().phase === "idle"){ history.replaceState(null, "", "#today"); h = "today"; }
+  if(h === "baseline" && BL.state().phase === "idle"){ history.replaceState(null, "", "#today"); h = "today"; }
+  route = h;
+  document.body.setAttribute("data-route", h);
+  document.querySelectorAll(".screen").forEach(function(s){ s.hidden = s.dataset.screen !== h; });
+  document.querySelectorAll(".nav-i").forEach(function(a){ var on = a.dataset.route === h; a.classList.toggle("on", on); if(on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   renderRoute();
-  $("main").scrollTop=0; window.scrollTo(0,0);
+  window.scrollTo(0, 0);
 }
 function renderRoute(){
-  if(route==="home") renderHome();
-  else if(route==="practice"){ RT.practice.render(); RT.practice.renderSteps(); }
-  else if(route==="measure") RT.measure.render();
-  else if(route==="progress") renderProgress();
-  else if(route==="library") renderLibrary();
-  else if(route==="settings") renderSettings();
+  if(route === "today") renderToday();
+  else if(route === "rudiments") renderRudiments();
+  else if(route === "settings") renderSettings();
+  else if(route === "practice") renderPractice();
+  else if(route === "baseline") renderBaseline();
 }
-window.addEventListener("hashchange",go);
-RT.go=function(r){ if(location.hash==="#"+r) go(); else location.hash=r; };
+window.addEventListener("hashchange", go);
+RT.go = function(r){ if(location.hash === "#" + r) go(); else location.hash = r; };
 
-/* ======================= home ======================= */
-var wkOffset=0, homePosed=false;
-function renderHome(){
-  if(!homePosed){
-    homePosed=true;
-    if(P.phase==="idle"){
-      var openSteps=RT.routine(), openDone=RT.plan.steps[RT.ymd(new Date())]||[];
-      if(openDone.length<openSteps.length){
-        for(var si=0;si<openSteps.length;si++){ if(openDone.indexOf(si)<0){ P.idx=si; break; } }
-      }
-    }
-  }
-  var steps=RT.routine(), key=RT.ymd(new Date()), done=Array.isArray(RT.plan.steps[key])?RT.plan.steps[key]:[];
-  var nd=done.filter(function(i){ return steps[i]; }).length;
-  $("homeRingN").textContent=nd+"/"+steps.length;
-  $("stStreak").textContent=RT.streak();
-  $("stWeek").textContent=RT.weekCount()+"/7";
-  var left=Math.round((RT.GOAL_DATE-RT.dayStart(new Date()))/864e5);
-  var goal=$("stGoal");
-  if(left<0) goal.hidden=true;
-  else { goal.hidden=false; $("stLeft").textContent=String(left); }
-  renderFix();
-  RT.practice.render();
+/* ======================= היום ======================= */
+function partLine(b){
+  var ps = b.parts;
+  if(b.id === "technique") return esc(ps[0].label) + ' · <span class="num">' + ps[0].bpm + '</span> · ' + subTxt(ps[0].subdiv);
+  if(b.id === "cooldown") return esc(ps[0].label);
+  if(b.id === "apply") return esc(ps[0].label);
+  if(b.id === "ladder") return esc(rudName(ps[0].rud)) + ' · מ־<span class="num">' + ps[0].bpm + '</span> · ' + subTxt(ps[0].subdiv);
+  var names = ps.map(function(p){ return esc(rudName(p.rud)) + (p.check ? " (בדיקה)" : ""); }).join(", ");
+  var bpms = ps.map(function(p){ return p.bpm; });
+  var same = bpms.every(function(v){ return v === bpms[0]; });
+  var subs = ps.map(function(p){ return subTxt(p.subdiv); }).filter(function(v, i, a){ return a.indexOf(v) === i; }).join(" / ");
+  return names + ' · <span class="num">' + (same ? bpms[0] : bpms.join(" / ")) + '</span> · ' + subs;
 }
-function renderWeek(){
-  var box=$("week"), today=RT.dayStart(new Date()), ws=RT.addDays(RT.weekStart(today),7*wkOffset), cnt=0;
-  box.innerHTML="";
-  for(var i=0;i<7;i++){
-    (function(d){
-      var k=RT.ymd(d), on=!!RT.plan.days[k], fut=d>today;
-      if(on) cnt++;
-      var b=el("button",{"type":"button","class":"day"+(on?" on":"")+(+d===+today?" today":"")+(d.getDay()===0?" sun":""),"data-date":k,"aria-pressed":String(on),"aria-label":"יום "+DAY_LETTERS[d.getDay()]+" "+RT.dm(d)+(on?" – תורגל":"")});
-      if(fut) b.disabled=true;
-      b.innerHTML='<span class="dn">'+DAY_LETTERS[d.getDay()]+'</span><span class="dd">'+RT.dm(d)+'</span><span class="dc">'+CHECK+'</span>';
-      b.addEventListener("click",function(){ if(RT.plan.days[k]) delete RT.plan.days[k]; else RT.plan.days[k]=1; RT.savePlan(); renderWeek(); if(route==="home") renderHome(); });
-      box.appendChild(b);
-    })(RT.addDays(ws,i));
-  }
-  $("wkRange").textContent = wkOffset===0 ? "השבוע" : RT.dm(ws)+"–"+RT.dm(RT.addDays(ws,6));
-  $("wkNext").disabled = wkOffset>=0;
-  $("wkFoot").innerHTML='<b>'+cnt+'</b> / 7 ימים · יעד 5–6'+(cnt>=5?' ✓':'')+' · יום ראשון = מדידה';
+function firstName(){
+  var a = RT.sync.account(); var n = (a.signedIn || a.expired) ? String(a.name || "").trim().split(/\s+/)[0] : "";
+  return n ? "שלום " + n : "שלום";
 }
-$("wkPrev").addEventListener("click",function(){ wkOffset--; renderWeek(); });
-$("wkNext").addEventListener("click",function(){ if(wkOffset<0){ wkOffset++; renderWeek(); } });
-$("startToday").addEventListener("click",function(){
-  if(RT.practice.active()){ RT.practice.togglePause(); return; }
-  if(P.phase==="done"){ RT.practice.togglePause(); return; }
-  var steps=RT.routine(), done=RT.plan.steps[RT.ymd(new Date())]||[], first=0;
-  for(var i=0;i<steps.length;i++){ if(done.indexOf(i)<0){ first=i; break; } }
-  RT.practice.start(done.length>=steps.length?0:first);
+function renderToday(){
+  var plan = S.todaySession(), has = S.hasBaseline();
+  $("tStage").textContent = "שלב " + plan.stage.n + " · " + plan.stage.name;
+  $("tTitle").textContent = "יום " + plan.rot.day + " בסבב · " + plan.rot.focus;
+  $("tWeek").textContent = "השבוע " + S.weekCount() + " מתוך " + PLAN.WEEK_GOAL + " ימים";
+  $("tHello").textContent = firstName();
+  var ol = $("tBlocks"); ol.innerHTML = "";
+  plan.blocks.forEach(function(b, i){
+    var li = el("li", {"class":"blk", "data-block":b.id});
+    li.innerHTML = '<span class="blk-n num">' + (i+1) + '</span><span class="blk-t"><b>' + esc(b.title) + ' · <span class="num">' + b.min + '</span> דק׳</b><small>' + partLine(b) + '</small></span>';
+    ol.appendChild(li);
+  });
+  if(!has){
+    $("tHeroN").textContent = String(PLAN.BASELINE.tests.length);
+    $("tHeroL").textContent = "רודימנטים במבחן הבסיס";
+    $("tStartT").textContent = "התחל מבחן בסיס";
+    $("tStart").dataset.act = "baseline";
+    $("tAlt").hidden = false; $("tAlt").textContent = "אימון בלי מבחן";
+    $("tNote").textContent = "המבחן קובע את הקצבים של כל האימונים. המדידות הישנות נשארות בהיסטוריה.";
+  } else {
+    $("tHeroN").textContent = String(plan.minutes);
+    $("tHeroL").textContent = "דקות אימון";
+    $("tStartT").textContent = SES.active() ? "חזרה לאימון" : "התחל אימון";
+    $("tStart").dataset.act = "session";
+    $("tAlt").hidden = true;
+    $("tNote").textContent = (S.doneToday() ? "האימון של היום הושלם ✓ · " : "") + "6 בלוקים · חודש " + plan.month + " מתוך 12";
+  }
+}
+$("tStart").addEventListener("click", function(){
+  if(this.dataset.act === "baseline"){ startBaseline(); return; }
+  startSession();
 });
-function renderFix(){
-  var bar=$("fixBar"), f=RT.fixPlan(), u=RT.ui.fix1710;
-  if((u==="done" && !f.d8.length && !f.dr.length) || !f.show || u==="later"){ bar.hidden=true; return; }
-  var t=[];
-  if(f.d8.length) t.push("דאבל בסיסי 110 ← היה דאבל עם דגש על המכה השנייה (המקסימום האמיתי: 165)");
-  if(f.dr.length) t.push("דראג 70 ← טמפו עבודה, לא מקסימום (המקסימום האמיתי: 90)");
-  if(f.add.length) t.push("להוסיף את המדידות מ-17.10");
-  $("fixText").innerHTML="<b>תיקון נתונים:</b> "+t.map(esc).join(" · ")+". לפני התיקון נשמר גיבוי.";
-  bar.hidden=false;
+$("tAlt").addEventListener("click", startSession);
+function startSession(){
+  if(!SES.active()) SES.begin();
+  RT.go("practice");
 }
-$("fixApply").addEventListener("click",function(){ RT.applyFix(); RT.sync.full(); renderRoute(); RT.toast("הנתונים תוקנו ✓"); });
-$("fixLater").addEventListener("click",function(){ RT.ui.fix1710="later"; RT.saveUi(); renderFix(); });
+function startBaseline(){ BL.begin(); RT.go("baseline"); }
 
-/* ======================= progress ======================= */
-function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
-var pg={ex:null, sub:null};
-function measuredSubs(){ return RT.allSubIds().filter(function(id){ return RT.entries(id).length; }); }
-function renderProgress(){
-  renderWeek();
-  $("goals").innerHTML=RT.GOALS.map(function(g){
-    var pr=RT.goalProgress(g);
-    var foot = pr.cur==null ? '<span>עדיין אין מדידה</span><span>חסרים <b>'+(g.target-g.base)+'</b> BPM</span>'
-      : '<span>אחרון <b>'+pr.cur+'</b> · '+RT.fmtDate(pr.entry.date)+'</span>'+(pr.done?'<span class="good">היעד הושג ✓</span>':'<span>עוד <b>'+Math.max(0,g.target-pr.cur)+'</b> BPM</span>');
-    return '<div class="card goal'+(pr.done?" done":"")+'" data-goal="'+g.id+'"><div class="goal-top"><div><h3>'+esc(g.name)+'</h3><div class="muted small">'+esc(RT.fullName(g.id))+'</div></div><div class="pct">'+pr.pct+'%</div></div>'+
-      '<div class="goal-path"><span>'+g.base+'</span><span class="muted">←</span><b>'+g.target+'</b><small class="muted">BPM</small></div>'+
-      '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pr.pct+'" aria-label="התקדמות '+esc(g.name)+'"><i style="width:'+pr.pct+'%"></i></div><div class="goal-foot muted small">'+foot+'</div></div>';
+/* ======================= beat pads ======================= */
+function pads(box){ if(box.children.length) return; for(var i = 0; i < 4; i++) box.appendChild(el("span", {"class":"pad"}, '<i class="num">' + (i+1) + '</i>')); }
+pads($("pBeats")); pads($("bBeats"));
+RT.metro.onBeat(function(beat, count){
+  document.querySelectorAll(".pads").forEach(function(box){
+    [].forEach.call(box.children, function(p, i){ p.classList.toggle("on", i === beat); p.classList.toggle("cnt", i === beat && !!count); });
+  });
+});
+
+/* ======================= מסך תרגול ======================= */
+function renderPractice(){
+  var P = SES.state(), s = SES.step();
+  if(P.phase === "done"){ renderDone(P); return; }
+  $("pDone").hidden = true;
+  if(!s) return;
+  var rest = P.phase === "rest";
+  $("pBlock").textContent = s.title;
+  $("pName").textContent = s.rud && s.block !== "technique" ? rudName(s.rud) + (s.check ? " · בדיקה" : "") : (s.label || s.title);
+  var r = s.rud && PLAN.RUD[s.rud];
+  $("pStick").innerHTML = r && s.block !== "technique" ? RT.stickHTML(r.stick) : "";
+  $("pStick").hidden = !(r && s.block !== "technique");
+  $("pWhat").textContent = s.block === "apply" || s.block === "cooldown" ? s.what : s.what + (s.block === "technique" ? "" : "");
+  $("pBlockN").textContent = "בלוק " + (s.bi + 1) + " מתוך " + s.bn + (s.pn > 1 ? " · חלק " + (s.pi + 1) + " מתוך " + s.pn : "");
+  $("pBpm").textContent = String(P.bpm);
+  $("pSub").textContent = subTxt(s.subdiv);
+  var total = s.sec * 1000, left = Math.max(0, total - P.elapsed);
+  $("pProg").style.width = Math.min(100, P.elapsed / total * 100) + "%";
+  var line = "";
+  if(P.phase === "ready") line = "לחיצה על נגן מתחילה ספירה של 4 · " + mmss(total);
+  else if(P.phase === "countin") line = "ספירה…";
+  else if(rest) line = "הבלוק הסתיים";
+  else if(P.ladder){
+    var L = P.ladder;
+    line = L.dropped ? "סולם: ירדנו ל־" + P.bpm + " · שולטים ונגמרים רפויים · " + mmss(left)
+      : "סולם · שיא " + L.top + " · עולים ב־5 בעוד " + mmss(Math.max(0, (L.rungAt + PLAN.LADDER.stepSec) * 1000 - P.elapsed)) + (L.hold ? " (נשארים)" : "") + " · " + mmss(left);
+  } else if(s.bars){
+    var bars = Math.floor(P.bars), rep = Math.floor(bars / s.bars), inRep = bars % s.bars + 1;
+    line = "תיבה " + inRep + " מתוך " + s.bars + " · חזרה " + Math.min(rep + 1, s.reps) + " מתוך " + s.reps + (rep >= s.reps ? " ✓" : "") + " · " + mmss(left);
+  } else line = mmss(left);
+  if(P.paused) line = "בהשהיה · " + mmss(left);
+  $("pLine").textContent = line;
+  $("pPlayIcon").innerHTML = (P.phase === "play" || P.phase === "countin") && !P.paused ? PAUSE_SVG : PLAY_SVG;
+  $("pHold").hidden = !(P.ladder && P.phase === "play" && !P.ladder.dropped);
+  $("pCtl").hidden = rest;
+  $("pRest").hidden = !rest;
+  if(rest){
+    var rec = P.rec || {};
+    document.querySelectorAll("#pRest [data-rate]").forEach(function(b){ var on = rec.rating === b.dataset.rate; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+    document.querySelectorAll("#pWhy [data-why]").forEach(function(b){ var on = P.why.indexOf(b.dataset.why) >= 0; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+    var sg = P.sugg;
+    $("pSugg").hidden = !sg;
+    if(sg){
+      $("pSuggT").textContent = sg.approved ? "אושר ← בפעם הבאה " + sg.to : sg.text;
+      var act = (sg.kind === "raise" || sg.kind === "down") && !sg.approved && !sg.dismissed;
+      $("pApprove").hidden = !act; $("pDismiss").hidden = !act;
+      $("pSugg").className = "sugg k-" + sg.kind;
+    }
+    var last = P.i >= P.steps.length - 1;
+    $("pNextT").textContent = last ? "סיום האימון" : (P.restHold ? "המשך" : "המשך · " + Math.ceil(P.restLeft / 1000));
+  }
+}
+function renderDone(P){
+  $("pCtl").hidden = true; $("pRest").hidden = true; $("pDone").hidden = false;
+  $("pBlock").textContent = "סיום"; $("pName").textContent = "האימון הושלם"; $("pStick").hidden = true; $("pWhat").textContent = "";
+  $("pBlockN").textContent = "יום " + P.plan.rot.day + " בסבב";
+  $("pBpm").textContent = String(P.plan.minutes); $("pSub").textContent = "דקות";
+  $("pProg").style.width = "100%"; $("pLine").textContent = "היום נספר ✓ · השבוע " + S.weekCount() + " מתוך " + PLAN.WEEK_GOAL;
+  $("pDoneT").textContent = "שורה אחת לכל בלוק:";
+  $("pSum").innerHTML = P.results.map(function(r){
+    var b = PLAN.BLOCKS.filter(function(x){ return x.id === r.block; })[0] || {title:r.block};
+    return '<li><b>' + esc(b.title) + '</b> · ' + esc(rudName(r.rud)) + ' · <span class="num">' + r.bpm + '</span> · ' + (r.rating ? RT.RATINGS[r.rating] : "בלי דירוג") + (r.why && r.why.length ? " (" + r.why.map(S.reasonName).join(", ") + ")" : "") + '</li>';
   }).join("");
-  // hands
-  var g=RT.handGap(), hb=$("handBody");
-  if(!g) hb.innerHTML='<p class="muted">צריך מדידות של „יד ימין בלבד” ו„יד שמאל בלבד” (מבחנים) באותה חלוקה.</p>';
-  else if(g.na) hb.innerHTML='<div class="hand-na"><b>לא בר-השוואה</b><p class="muted small">ימין '+g.r+' ('+esc(g.rSub)+') · שמאל '+g.l+' ('+esc(g.lSub)+'). משווים רק מדידות באותה חלוקה – ומדידות ברבעים לא נספרות. כדאי למדוד את שתי הידיים באותה חלוקה.</p></div>';
-  else {
-    var mx=Math.max(g.l,g.r);
-    hb.innerHTML='<div class="hands"><div class="hand"><span>ימין</span><div class="bar"><i style="width:'+(g.r/mx*100)+'%"></i></div><b>'+g.r+'</b></div><div class="hand"><span>שמאל</span><div class="bar"><i style="width:'+(g.l/mx*100)+'%"></i></div><b>'+g.l+'</b></div></div>'+
-      '<p class="small"><b>'+(g.d===0?"אין פער":Math.abs(g.d)+" BPM לטובת "+(g.d>0?"ימין":"שמאל"))+'</b> <span class="muted">· '+(g.sub?esc(g.sub):"חלוקה לא צוינה")+(g.older?" · לפי המדידות האחרונות באותה חלוקה":"")+'</span></p>';
-  }
-  // selectors
-  var exs=RT.allEx().filter(function(ex){ return RT.allSubs(ex).length; });
-  if(!pg.sub || !RT.SUB[pg.sub]){ var ms=measuredSubs(); pg.sub=ms.indexOf("flamL")>=0?"flamL":(ms[0]||"single8"); }
-  pg.ex=RT.EXOF[pg.sub].id;
-  $("pgEx").innerHTML=exs.map(function(ex){ var n=RT.allSubs(ex).filter(function(s){ return RT.entries(s.id).length; }).length;
-    return '<option value="'+esc(ex.id)+'"'+(ex.id===pg.ex?" selected":"")+'>'+esc(ex.name)+(n?" ("+n+")":"")+'</option>'; }).join("");
-  var ex=RT.EXOF[pg.sub];
-  $("pgSubs").innerHTML=RT.allSubs(ex).map(function(s){ var lc=RT.latestClean(s.id);
-    return '<button type="button" class="chip'+(s.id===pg.sub?" on":"")+'" role="tab" aria-selected="'+(s.id===pg.sub)+'" data-sub="'+esc(s.id)+'">'+esc(s.name)+(lc?' <b>'+lc.clean+'</b>':'')+'</button>'; }).join("");
-  $("pgSubs").querySelectorAll("[data-sub]").forEach(function(b){ b.addEventListener("click",function(){ pg.sub=b.dataset.sub; renderProgress(); }); });
-  renderChart(); renderHist();
-  // minis
-  var ms2=measuredSubs();
-  $("pgMinis").innerHTML = ms2.length ? ms2.map(function(id){ var lc=RT.latestClean(id), lw=RT.latestWork(id);
-    return '<button type="button" class="mini'+(id===pg.sub?" on":"")+'" data-sub="'+esc(id)+'"><span class="mini-n">'+esc(RT.fullName(id))+'</span><span class="mini-v">'+(lc?lc.clean:"—")+'</span><span class="muted small">'+(lc?"מקס נקי":"")+(lw?" · עבודה "+lw.work:"")+'</span>'+spark(id)+'</button>'; }).join("")
-    : '<p class="muted">עדיין אין מדידות.</p>';
-  $("pgMinis").querySelectorAll("[data-sub]").forEach(function(b){ b.addEventListener("click",function(){ pg.sub=b.dataset.sub; renderProgress(); $("pgChart").scrollIntoView({block:"nearest"}); }); });
 }
-$("pgEx").addEventListener("change",function(){
-  var ex=RT.allEx().filter(function(x){ return x.id===$("pgEx").value; })[0]; if(!ex) return;
-  var subs=RT.allSubs(ex), withData=subs.filter(function(s){ return RT.entries(s.id).length; });
-  pg.sub=(withData[0]||subs[0]).id; renderProgress();
-});
-function spark(id){
-  var pts=RT.entries(id).filter(function(x){ return !RT.isWork(x)&&x.clean; }).map(function(x){ return x.clean; });
-  if(pts.length<2) return '<svg class="spark" viewBox="0 0 100 24"></svg>';
-  var mn=Math.min.apply(null,pts), mx=Math.max.apply(null,pts); if(mx===mn){ mx+=1; mn-=1; }
-  var d=pts.map(function(v,i){ return (i/(pts.length-1)*100).toFixed(1)+","+(22-(v-mn)/(mx-mn)*20).toFixed(1); }).join(" ");
-  return '<svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none"><polyline points="'+d+'" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
+SES.onChange(function(){ if(route === "practice") renderPractice(); else if(route === "today") renderToday(); });
+$("pPlay").addEventListener("click", function(){ RT.ensureAudio(); SES.togglePause(); });
+document.querySelectorAll("[data-adj]").forEach(function(b){ b.addEventListener("click", function(){ SES.adjust(+b.dataset.adj); }); });
+document.querySelectorAll("#pRest [data-rate]").forEach(function(b){ b.addEventListener("click", function(){ SES.rate(b.dataset.rate); }); });
+(function(){ var box = $("pWhy"); PLAN.REASONS.forEach(function(r){ var b = el("button", {"type":"button", "class":"chip", "data-why":r.id, "aria-pressed":"false"}, esc(r.name)); b.addEventListener("click", function(){ SES.why(r.id); }); box.appendChild(b); }); })();
+$("pApprove").addEventListener("click", function(){ SES.approve(); });
+$("pDismiss").addEventListener("click", function(){ SES.dismiss(); });
+$("pNext").addEventListener("click", function(){ SES.next(); });
+$("pHold").addEventListener("click", function(){ SES.hold(); });
+$("pBack").addEventListener("click", function(){ SES.stop(); RT.go("today"); });
+$("pExit").addEventListener("click", exitPractice);
+function exitPractice(){
+  var P = SES.state();
+  if(P.phase === "done" || P.phase === "ready"){ SES.stop(); RT.go("today"); return; }
+  modal("לצאת מהאימון?", "<p>הבלוקים שכבר הסתיימו נשמרים. היום ייספר רק אחרי אימון מלא.</p>", [
+    {t:"יציאה", primary:true, fn:function(){ SES.stop(); RT.go("today"); }}, {t:"המשך באימון"}]);
 }
-function renderChart(){
-  var box=$("pgChart"); if(!box||!pg.sub) return;
-  var e=RT.entries(pg.sub).filter(function(x){ return x && (x.clean||x.hard||x.work); });
-  if(!e.length){ box.innerHTML='<div class="empty">אין עדיין נתונים לתת-התרגיל הזה</div>'; return; }
-  var W=640,H=240,pl=40,pr=16,pt=16,pb=30;
-  var vals=[]; e.forEach(function(x){ [x.clean,x.hard,x.work].forEach(function(v){ if(v) vals.push(v); }); });
-  var mn=Math.min.apply(null,vals), mx=Math.max.apply(null,vals);
-  if(mx-mn<20){ mn-=10; mx+=10; } var pad=(mx-mn)*.1; mn=Math.max(0,Math.floor(mn-pad)); mx=Math.ceil(mx+pad);
-  var t0=new Date(e[0].date).getTime(), t1=new Date(e[e.length-1].date).getTime(), span=Math.max(1,t1-t0), n=e.length;
-  // time runs right→left (RTL): newest on the left
-  var xl=pl+18, xr=W-pr-18;
-  function X(x,i){ if(n===1) return (xl+xr)/2; var t=new Date(x.date).getTime(); var f=isNaN(t)?i/(n-1):(t-t0)/span; return xr-f*(xr-xl); }
-  function Y(v){ return pt+(1-(v-mn)/(mx-mn))*(H-pt-pb); }
-  var line=cssVar("--line"), dim=cssVar("--dim"), acc=cssVar("--accent"), hard=cssVar("--bad"), card=cssVar("--card");
-  var rc={clean:cssVar("--good"), ok:cssVar("--warn"), broke:cssVar("--bad")};
-  var s='<svg viewBox="0 0 '+W+' '+H+'" direction="ltr" style="direction:ltr" role="img" aria-label="גרף BPM לאורך זמן: '+esc(RT.fullName(pg.sub))+'">';
-  for(var k=0;k<=4;k++){ var v=mn+(mx-mn)*k/4, y=Y(v); s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="'+line+'" stroke-width="1"/><text x="'+(pl-6)+'" y="'+(y+4).toFixed(1)+'" fill="'+dim+'" font-size="11" text-anchor="end">'+Math.round(v)+'</text>'; }
-  function pts(key){ var a=[]; e.forEach(function(x,i){ if(!RT.isWork(x)&&x[key]) a.push([X(x,i),Y(x[key])]); }); return a; }
-  var c=pts("clean"), h=pts("hard");
-  if(h.length>1) s+='<polyline points="'+h.map(function(p){return p.join(",");}).join(" ")+'" fill="none" stroke="'+hard+'" stroke-opacity=".6" stroke-width="2" stroke-dasharray="5 4"/>';
-  if(c.length>1) s+='<polyline points="'+c.map(function(p){return p.join(",");}).join(" ")+'" fill="none" stroke="'+acc+'" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>';
-  h.forEach(function(p){ s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.5" fill="'+hard+'" fill-opacity=".7"/>'; });
-  c.forEach(function(p){ s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="5" fill="'+acc+'" stroke="'+card+'" stroke-width="2"/>'; });
-  e.forEach(function(x,i){ if(RT.isWork(x)&&x.work){ var col=rc[x.rating]||dim; s+='<rect x="'+(X(x,i)-4)+'" y="'+(Y(x.work)-4)+'" width="8" height="8" rx="2" fill="'+col+'" transform="rotate(45 '+X(x,i)+' '+Y(x.work)+')"><title>טמפו עבודה '+x.work+(x.rating?" · "+RT.RATINGS[x.rating]:"")+'</title></rect>'; } });
-  s+='<text x="'+xr+'" y="'+(H-8)+'" fill="'+dim+'" font-size="11" text-anchor="middle">'+RT.fmtDate(e[0].date)+'</text>';
-  if(n>1) s+='<text x="'+xl+'" y="'+(H-8)+'" fill="'+dim+'" font-size="11" text-anchor="middle">'+RT.fmtDate(e[n-1].date)+'</text>';
-  box.innerHTML=s+'</svg>';
-}
-function renderHist(){
-  var ul=$("pgHist"), id=pg.sub, e=RT.entries(id);
-  ul.innerHTML = e.length ? "" : '<li class="muted">אין היסטוריה</li>';
-  e.slice().reverse().forEach(function(x){
-    var w=RT.isWork(x), sd=RT.subdivOf(x), li=el("li",{"class":w?"work":"max"});
-    li.innerHTML='<span class="kind">'+(w?"טמפו עבודה":"מקס נקי")+'</span>'+
-      '<span class="h-v">'+(w?'<b>'+x.work+'</b>'+(x.rating?' <span class="badge rt-'+x.rating+'">'+RT.RATINGS[x.rating]+'</span>':'')
-        :'נקי <b>'+(x.clean||"—")+'</b> · קשה <b>'+(x.hard||"—")+'</b>'+(x.breakBpm?' · נשבר <b>'+x.breakBpm+'</b>':''))+(sd?' · '+esc(sd):'')+'</span>'+
-      '<span class="muted small">'+RT.fmtDate(x.date,true)+'</span><button type="button" class="ib del" aria-label="מחק רשומה">×</button>'+
-      (x.notes||(x.broke&&x.broke.length)?'<span class="h-note muted small">'+esc([(x.broke||[]).join(", "),x.notes].filter(Boolean).join(" · "))+'</span>':'');
-    li.querySelector(".del").addEventListener("click",function(){
-      confirmBox("למחוק את הרשומה?", RT.fmtDate(x.date,true)+" · "+(w?"טמפו עבודה "+x.work:"מקס נקי "+(x.clean||"—")), "מחק", function(){ RT.deleteEntry(id,x); renderProgress(); RT.toast("הרשומה נמחקה"); });
-    });
-    ul.appendChild(li);
-  });
-}
-function copyText(text){
-  function fallback(){
-    var ta=document.createElement("textarea"); ta.value=text; ta.setAttribute("readonly",""); ta.style.position="fixed"; ta.style.opacity="0";
-    document.body.appendChild(ta); ta.select(); var ok=false; try{ ok=document.execCommand("copy"); }catch(e){} document.body.removeChild(ta); return ok;
-  }
-  if(navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(function(){return true;},function(){return fallback();});
-  return Promise.resolve(fallback());
-}
-function copySummary(){ copyText(RT.buildTextSummary()).then(function(ok){ RT.toast(ok?"הסיכום הועתק – אפשר להדביק למאסטרו":"ההעתקה נכשלה"); }); }
-$("copySummary").addEventListener("click",copySummary);
-$("copySummary2").addEventListener("click",copySummary);
 
-/* ======================= library ======================= */
-var openEx=null;
-function renderLibrary(){
-  var cats=$("cats"); cats.innerHTML="";
-  RT.CATS.forEach(function(c){
-    var n=RT.allEx().filter(function(ex){ return c.id==="all"||ex.cat===c.id; }).length;
-    var b=el("button",{"type":"button","role":"tab","aria-selected":String(RT.ui.cat===c.id),"class":RT.ui.cat===c.id?"on":""},esc(c.name)+' <span>'+n+'</span>');
-    b.addEventListener("click",function(){ RT.ui.cat=c.id; RT.saveUi(); renderLibrary(); });
-    cats.appendChild(b);
+/* ======================= מבחן בסיס ======================= */
+function renderBaseline(){
+  var B = BL.state(), t = BL.test();
+  $("bDone").hidden = B.phase !== "done";
+  var live = B.phase !== "done";
+  ["bRung","bConfirm"].forEach(function(id){ $(id).hidden = true; });
+  document.querySelector("#screen-baseline .w-ctl").hidden = !live;
+  document.querySelector("#screen-baseline .b-foot").hidden = !live;
+  if(!live){
+    $("bName").textContent = "המבחן הושלם"; $("bStick").innerHTML = ""; $("bWhat").textContent = "";
+    $("bN").textContent = B.results.length + " רודימנטים"; $("bBpm").textContent = String(B.results.length); $("bSub").textContent = "נשמרו";
+    $("bLine").textContent = ""; $("bProg").style.width = "100%";
+    $("bTable").querySelector("tbody").innerHTML = B.results.map(function(r){ return '<tr><td>' + esc(rudName(r.rud)) + '</td><td>' + subTxt(r.subdiv) + '</td><td class="num">' + r.bpm + '</td></tr>'; }).join("");
+    return;
+  }
+  if(!t) return;
+  var r = PLAN.RUD[t.rud];
+  $("bName").textContent = r.name;
+  $("bStick").innerHTML = RT.stickHTML(r.stick);
+  $("bN").textContent = (B.ti + 1) + " מתוך " + PLAN.BASELINE.tests.length;
+  $("bBpm").textContent = String(B.bpm);
+  $("bSub").textContent = subTxt(r.subdiv);
+  var confirm = B.phase === "confirm", goal = confirm ? PLAN.BASELINE.confirmBars * PLAN.BASELINE.confirmReps : PLAN.BASELINE.barsPerRung;
+  var bars = Math.floor(B.bars);
+  $("bProg").style.width = Math.min(100, B.bars / goal * 100) + "%";
+  if(B.phase === "ready") $("bWhat").textContent = "מתחילים ב־" + t.start + ". בכל קצב מנגנים 8 תיבות, ועונים: נקי ורגוע או לא.";
+  else if(confirm) $("bWhat").textContent = "16 תיבות פעמיים ברציפות ב־" + B.bpm + ". אם שתי הפעמים נקיות ורגועות, זה הבסיס.";
+  else $("bWhat").textContent = "8 תיבות בקצב הזה" + (B.lastClean != null ? " · אחרון נקי: " + B.lastClean : "");
+  $("bLine").textContent = B.phase === "ready" ? "לחיצה על נגן מתחילה ספירה של 4"
+    : confirm ? "חזרה " + Math.min(2, Math.floor(bars / 16) + 1) + " מתוך 2 · תיבה " + (bars % 16 + 1) + " מתוך 16" + (bars >= goal ? " ✓" : "")
+    : "תיבה " + Math.min(bars + 1, goal) + " מתוך " + goal + (bars >= goal ? " ✓ ענה" : "");
+  $("bPlayIcon").innerHTML = B.playing ? PAUSE_SVG : PLAY_SVG;
+  $("bRung").hidden = confirm;
+  $("bConfirm").hidden = !confirm;
+  $("bClean").textContent = "נקי ורגוע ← ‎+" + (B.hard ? t.hardStep : t.step);
+  $("bHard").textContent = "נקי, אבל קשה ← ‎+" + t.hardStep;
+  $("bKeep").textContent = "שתי החזרות נקיות ← שמור " + B.bpm;
+  $("bLower").textContent = "לא נקי ← לרדת ל־" + Math.max(30, B.bpm - 5);
+}
+$("bCrit").innerHTML = PLAN.BASELINE.criteria.map(function(c){ return "<li>" + esc(c) + "</li>"; }).join("");
+BL.onChange(function(){ if(route === "baseline") renderBaseline(); else if(route === "today") renderToday(); });
+$("bPlay").addEventListener("click", function(){ RT.ensureAudio(); BL.play(); });
+document.querySelectorAll("[data-badj]").forEach(function(b){ b.addEventListener("click", function(){ BL.adjust(+b.dataset.badj); }); });
+document.querySelectorAll("[data-bans]").forEach(function(b){ b.addEventListener("click", function(){ BL.answer(b.dataset.bans); }); });
+$("bKeep").addEventListener("click", function(){ BL.confirm(true); });
+$("bLower").addEventListener("click", function(){ BL.confirm(false); });
+$("bSkip").addEventListener("click", function(){ BL.skip(); });
+$("bBack").addEventListener("click", function(){ BL.stop(); RT.go("today"); });
+$("bExit").addEventListener("click", function(){
+  if(BL.state().phase === "done"){ BL.stop(); RT.go("today"); return; }
+  modal("לצאת מהמבחן?", "<p>רודימנטים שכבר נשמרו נשארים בטבלת הבסיס.</p>", [{t:"יציאה", primary:true, fn:function(){ BL.stop(); RT.go("today"); }}, {t:"המשך במבחן"}]);
+});
+
+/* ======================= רודימנטים ======================= */
+function sel(){ var id = RT.ui.rud; return PLAN.RUD[id] && PLAN.RUD[id].tier ? id : "single"; }
+function legacyBest(id){
+  var r = PLAN.RUD[id], best = null;
+  r.lib.forEach(function(sid){ var x = RT.latestClean(sid); if(x && (!best || String(x.date) > String(best.date))) best = x; });
+  return best;
+}
+function rowMeta(id){
+  var cm = S.cleanMax(id), r = PLAN.RUD[id];
+  if(cm) return RT.fmtDate(cm.date) + ' · <span class="num">' + cm.bpm + '</span> BPM · ' + subTxt(r.subdiv);
+  var lb = legacyBest(id);
+  if(lb) return '<span class="old">היסטוריה</span> ' + RT.fmtDate(lb.date) + ' · <span class="num">' + lb.clean + '</span> BPM · ' + (subTxt(RT.subdivOf(lb)) || "חלוקה לא צוינה");
+  return subTxt(r.subdiv) + ' · עוד לא נמדד';
+}
+function renderRudiments(){
+  var cur = sel(), list = $("rList"); list.innerHTML = "";
+  PLAN.TIERS.forEach(function(t){
+    list.appendChild(el("h2", {"class":"tier-h"}, esc(t.name)));
+    PLAN.RUDIMENTS.filter(function(r){ return r.tier === t.n; }).forEach(function(r){
+      var b = el("button", {"type":"button", "class":"rrow" + (r.id === cur ? " on" : ""), "data-rud":r.id, "aria-pressed":String(r.id === cur)},
+        '<b>' + esc(r.name) + '</b><small>' + rowMeta(r.id) + '</small>');
+      b.addEventListener("click", function(){ RT.ui.rud = r.id; RT.saveUi(); renderRudiments(); if(window.innerWidth < 900) $("rDetail").scrollIntoView({block:"start"}); });
+      list.appendChild(b);
+    });
   });
-  var grid=$("libGrid"); grid.innerHTML="";
-  RT.allEx().filter(function(ex){ return RT.ui.cat==="all"||ex.cat===RT.ui.cat; }).forEach(function(ex){
-    var subs=RT.allSubs(ex), measured=subs.filter(function(s){ return RT.entries(s.id).length; }).length, open=openEx===ex.id;
-    var card=el("article",{"class":"card ex"+(open?" open":""),"data-ex":ex.id});
-    var head='<button type="button" class="ex-head" aria-expanded="'+open+'"><span class="ex-ttl"><h3>'+esc(ex.name)+(ex.custom?' <span class="cbadge">שלי</span>':'')+'</h3><span class="muted small">'+RT.catName(ex.cat)+' · '+subs.length+' תתי-תרגילים · '+measured+' נמדדו</span></span>'+
-      '<span class="ex-stk">'+(subs[0]?RT.stickHTML(subs[0],true):"")+'</span><span class="chev" aria-hidden="true">‹</span></button>';
-    var body="";
-    if(open){
-      body+='<div class="ex-body">'+(ex.how?'<p class="how">'+esc(ex.how)+'</p>':'')+
-        (ex.custom?'<div class="row gap"><button type="button" class="btn sm" data-act="editex">ערוך תרגיל</button><button type="button" class="btn sm ghost danger" data-act="delex">מחק תרגיל</button></div>':'')+
-        '<ul class="subs">'+subs.map(function(s){
-          var lc=RT.latestClean(s.id), lw=RT.latestWork(s.id);
-          return '<li class="sub" data-sub="'+esc(s.id)+'"><div class="sub-main"><b>'+esc(s.name)+(s.custom?' <span class="cbadge">שלי</span>':'')+'</b><div class="stick">'+(RT.stickHTML(s)||'<span class="hint">אין סטיקינג</span>')+'</div></div>'+
-            '<div class="sub-vals"><span>'+(lc?'מקס נקי <b>'+lc.clean+'</b>':'<span class="muted">לא נמדד</span>')+'</span>'+(lw?'<span class="muted small">עבודה '+lw.work+(lw.rating?' · '+RT.RATINGS[lw.rating]:'')+'</span>':'')+'</div>'+
-            '<div class="sub-act"><button type="button" class="btn sm" data-act="measure">מדידה</button><button type="button" class="btn sm" data-act="log">רישום ידני</button>'+
-            (s.custom?'<button type="button" class="btn sm ghost" data-act="editsub">ערוך</button><button type="button" class="ib del" data-act="delsub" aria-label="מחק תת-תרגיל">×</button>':'')+'</div></li>';
-        }).join("")+'</ul>'+
-        '<button type="button" class="btn sm" data-act="addsub">+ תת-תרגיל</button></div>';
-    }
-    card.innerHTML=head+body;
-    card.querySelector(".ex-head").addEventListener("click",function(){ openEx=open?null:ex.id; renderLibrary(); });
-    card.querySelectorAll("[data-act]").forEach(function(b){
-      b.addEventListener("click",function(){
-        var li=b.closest(".sub"), sid=li&&li.dataset.sub, act=b.dataset.act;
-        if(act==="measure"){ M.queue=null; RT.go("measure"); RT.measure.setupFor(sid); }
-        else if(act==="log") logForm(sid);
-        else if(act==="addsub") subForm(ex,null);
-        else if(act==="editsub") subForm(ex,RT.SUB[sid]);
-        else if(act==="delsub") deleteSub(ex,RT.SUB[sid]);
-        else if(act==="editex") exForm(ex);
-        else if(act==="delex") deleteEx(ex);
+  renderDetail(cur);
+  renderCustom();
+}
+// one subdivision per chart: an eighth-note tempo next to a sixteenth-note tempo would mislead
+function chart(id){
+  var sub = PLAN.RUD[id].subdiv;
+  var h = S.history(id).filter(function(x){ return x.bpm && x.subdiv === sub; });
+  if(h.length < 1) return "";
+  var W = 560, H = 140, pl = 34, pr = 10, pt = 10, pb = 22;
+  var vals = h.map(function(x){ return x.bpm; }), mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+  if(mx - mn < 20){ mn -= 10; mx += 10; }
+  var t0 = new Date(h[0].date).getTime(), t1 = new Date(h[h.length-1].date).getTime(), span = Math.max(1, t1 - t0);
+  function X(x){ var f = (new Date(x.date).getTime() - t0) / span; return (W - pr) - f * (W - pr - pl); } // RTL: newest on the left
+  function Y(v){ return pt + (1 - (v - mn) / (mx - mn)) * (H - pt - pb); }
+  var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="היסטוריית טמפו" style="direction:ltr">';
+  [mn, (mn + mx) / 2, mx].forEach(function(v){ var y = Y(v).toFixed(1); s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '" class="grid"/><text x="' + (pl - 6) + '" y="' + (+y + 4) + '" class="ax" text-anchor="end">' + Math.round(v) + '</text>'; });
+  var plan = h.filter(function(x){ return !x.legacy && x.kind !== "work"; });
+  if(plan.length > 1){
+    var d = "M" + X(plan[0]).toFixed(1) + "," + Y(plan[0].bpm).toFixed(1);
+    for(var i = 1; i < plan.length; i++) d += "H" + X(plan[i]).toFixed(1) + "V" + Y(plan[i].bpm).toFixed(1);
+    s += '<path d="' + d + '" class="step"/>';
+  }
+  h.forEach(function(x){
+    var cx = X(x).toFixed(1), cy = Y(x.bpm).toFixed(1);
+    if(x.legacy) s += '<circle cx="' + cx + '" cy="' + cy + '" r="4" class="p-old"/>';
+    else if(x.kind === "base") s += '<rect x="' + (cx - 5) + '" y="' + (cy - 5) + '" width="10" height="10" rx="2" class="p-base"/>';
+    else s += '<circle cx="' + cx + '" cy="' + cy + '" r="4" class="p-new"/>';
+  });
+  s += '<text x="' + (W - pr) + '" y="' + (H - 6) + '" class="ax" text-anchor="end">' + RT.fmtDate(h[0].date) + '</text>';
+  if(h.length > 1) s += '<text x="' + pl + '" y="' + (H - 6) + '" class="ax" text-anchor="start">' + RT.fmtDate(h[h.length-1].date) + '</text>';
+  return s + '</svg>';
+}
+function renderDetail(id){
+  var r = PLAN.RUD[id], b = S.latestBaseline(id), cm = S.cleanMax(id), fc = S.forecast(id), hist = S.history(id);
+  var h = '<header class="d-h"><h2>' + esc(r.name) + '</h2><span class="en" dir="ltr">' + esc(r.en) + '</span></header>' +
+    '<div class="stickbox sm">' + RT.stickHTML(r.stick) + '</div>' +
+    '<p class="d-sub">' + subTxt(r.subdiv) + ' · דרגה ' + r.tier + '</p>' +
+    '<dl class="kv"><div><dt>מבחן בסיס</dt><dd class="num">' + (b ? b.bpm : "—") + '</dd></div><div><dt>מקס נקי</dt><dd class="num">' + (cm ? cm.bpm : "—") + '</dd></div><div><dt>בפעם הבאה</dt><dd class="num">' + S.workTempo(id) + '</dd></div></dl>';
+  h += '<h3>היסטוריית טמפו</h3>' + chart(id) + '<p class="muted small">בגרף רק ' + subTxt(r.subdiv) + '. כל השאר ברשימה.</p>';
+  if(hist.length){
+    h += '<ul class="hist">' + hist.slice(-8).reverse().map(function(x){
+      return '<li' + (x.legacy ? ' class="old"' : '') + '><span>' + RT.fmtDate(x.date) + ' · <b class="num">' + x.bpm + '</b> BPM</span><small>' + esc(x.what) + (x.subdiv ? " · " + subTxt(x.subdiv) : " · חלוקה לא צוינה") + '</small></li>';
+    }).join("") + '</ul>';
+  } else h += '<p class="muted small">עוד אין היסטוריה לרודימנט הזה.</p>';
+  h += '<h3>תחזית</h3>';
+  if(fc){
+    h += '<table class="tbl fc"><thead><tr>' + fc.months.map(function(m){ return '<th>' + (m.m === 1 ? "חודש" : m.m + " חודשים") + '</th>'; }).join("") + '</tr></thead><tbody><tr>' +
+      fc.months.map(function(m){ return '<td class="num">' + (m.lo === m.hi ? m.lo : m.lo + '–' + m.hi) + '</td>'; }).join("") + '</tr></tbody></table>' +
+      '<p class="muted small">הערכה, לא הבטחה · מבוססת על ' + esc(fc.level) + ' ועל הבסיס ' + fc.base + '.</p>';
+  } else h += '<p class="muted small">התחזית מופיעה אחרי מבחן בסיס של הרודימנט הזה.</p>';
+  if(S.stuck(id)) h += '<p class="hint-line">אין התקדמות כבר 4 שבועות: בדוק טכניקה. מתח, גובה, ריבאונד.</p>';
+  h += '<p class="goal">♩ ' + esc(PLAN.GOAL.note) + '</p>';
+  $("rDetail").innerHTML = h;
+}
+$("rBaseline").addEventListener("click", startBaseline);
+
+/* custom exercises: still visible and editable (never deleted) */
+function renderCustom(){
+  var box = $("customList"), rows = [];
+  (RT.state.customEx || []).forEach(function(ex){ rows.push({ex:RT.allEx().filter(function(x){ return x.id === ex.id; })[0] || ex, own:true}); });
+  RT.EXERCISES.forEach(function(ex){ if(RT.customOf(ex.id).length) rows.push({ex:ex, own:false}); });
+  if(!rows.length){ box.innerHTML = '<p class="muted small">עוד אין תרגילים אישיים.</p>'; return; }
+  box.innerHTML = "";
+  rows.forEach(function(row){
+    var ex = row.ex, subs = row.own ? RT.allSubs(ex) : RT.customOf(ex.id);
+    var c = el("div", {"class":"cex", "data-ex":ex.id});
+    c.innerHTML = '<div class="cex-h"><b>' + esc(ex.name) + '</b>' + (row.own ? '<button type="button" class="btn sm" data-act="editex">ערוך</button>' : '') + '<button type="button" class="btn sm" data-act="addsub">+ תת־תרגיל</button></div>' +
+      (row.own && ex.how ? '<p class="muted small">' + esc(ex.how) + '</p>' : '') +
+      '<ul>' + subs.map(function(s){ var lc = RT.latestClean(s.id);
+        return '<li data-sub="' + esc(s.id) + '"><span>' + esc(s.name) + (lc ? ' · <span class="num">' + lc.clean + '</span>' : '') + '</span><span class="stickbox xs">' + RT.stickHTML(s) + '</span>' + (s.custom ? '<button type="button" class="btn sm" data-act="editsub">ערוך</button>' : '') + '</li>'; }).join("") + '</ul>';
+    c.querySelectorAll("[data-act]").forEach(function(b){
+      b.addEventListener("click", function(){
+        var li = b.closest("li"), sid = li && li.dataset.sub, act = b.dataset.act;
+        if(act === "editex") exForm(ex); else if(act === "addsub") subForm(ex, null); else if(act === "editsub") subForm(ex, RT.SUB[sid]);
       });
     });
-    grid.appendChild(card);
+    box.appendChild(c);
   });
 }
 function subForm(ex, s){
-  var body='<label class="fld"><span>שם תת-התרגיל</span><input type="text" class="tin" id="fSubName" maxlength="60" placeholder="למשל: דגש על 2 ו-4"></label>'+
-    '<label class="fld"><span>סטיקינג (R / L, ‏&gt; לדגש, r/l לתו חן, z לבאז)</span><input type="text" class="tin" id="fSubStick" maxlength="80" dir="ltr" placeholder="R>R L>L"></label>'+
+  var body = '<label class="fld"><span>שם תת־התרגיל</span><input type="text" class="tin" id="fSubName" maxlength="60"></label>' +
+    '<label class="fld"><span>סטיקינג (R / L, ‏&gt; לדגש, r/l לתו חן, z לבאז)</span><input type="text" class="tin" id="fSubStick" maxlength="80" dir="ltr" placeholder="R>R L>L"></label>' +
     '<label class="fld"><span>הערה קצרה (לא חובה)</span><input type="text" class="tin" id="fSubHint" maxlength="120"></label>';
-  modal(s?"עריכת תת-תרגיל":"תת-תרגיל חדש · "+ex.name, body, [{t:s?"שמור":"הוסף",primary:true,fn:function(){
-    var name=$("fSubName").value.trim(); if(!name){ RT.toast("תן שם לתת-התרגיל"); return false; }
-    var stick=$("fSubStick").value.trim(), hint=$("fSubHint").value.trim();
-    if(s){ s.name=name; s.stick=stick; if(hint) s.hint=hint; else delete s.hint; }
+  modal(s ? "עריכת תת־תרגיל" : "תת־תרגיל חדש · " + ex.name, body, [{t:s ? "שמור" : "הוסף", primary:true, fn:function(){
+    var name = $("fSubName").value.trim(); if(!name){ RT.toast("תן שם לתת־התרגיל"); return false; }
+    var stick = $("fSubStick").value.trim(), hint = $("fSubHint").value.trim();
+    if(s){ s.name = name; s.stick = stick; if(hint) s.hint = hint; else delete s.hint; }
     else {
-      var id="c_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-      if(!Array.isArray(RT.state.custom[ex.id])) RT.state.custom[ex.id]=[];
-      var o={id:id,name:name,stick:stick,custom:true}; if(hint) o.hint=hint;
+      if(!Array.isArray(RT.state.custom[ex.id])) RT.state.custom[ex.id] = [];
+      var o = {id:"c_" + Date.now().toString(36) + Math.random().toString(36).slice(2,6), name:name, stick:stick, custom:true}; if(hint) o.hint = hint;
       RT.state.custom[ex.id].push(o);
     }
-    RT.save(); RT.indexSubs(); RT.measure.fill(); openEx=ex.id; renderLibrary(); RT.toast(s?"נשמר ✓":"תת-התרגיל \""+name+"\" נוסף ✓");
-  }},{t:"ביטול"}]);
-  if(s){ $("fSubName").value=s.name; $("fSubStick").value=s.stick||""; $("fSubHint").value=s.hint||""; }
-  $("fSubName").focus();
-}
-function deleteSub(ex,s){
-  var n=RT.entries(s.id).length;
-  confirmBox("למחוק את \""+s.name+"\"?", n?"יימחקו גם "+n+" הרשומות שלו.":"", "מחק", function(){
-    RT.state.custom[ex.id]=RT.customOf(ex.id).filter(function(x){ return x.id!==s.id; });
-    RT.entries(s.id).forEach(function(x){ RT.sync.del(s.id,x); });
-    delete RT.state.entries[s.id];
-    RT.save(); RT.indexSubs(); RT.measure.fill(); renderLibrary(); RT.toast("נמחק");
-  });
+    RT.save(); RT.indexSubs(); renderCustom(); RT.toast("נשמר ✓");
+  }}, {t:"ביטול"}]);
+  if(s){ $("fSubName").value = s.name; $("fSubStick").value = s.stick || ""; $("fSubHint").value = s.hint || ""; }
 }
 function exForm(ex){
-  var body='<label class="fld"><span>שם התרגיל</span><input type="text" class="tin" id="fExName" maxlength="60"></label>'+
-    '<label class="fld"><span>קטגוריה</span><select class="tin" id="fExCat">'+RT.CATS.filter(function(c){return c.id!=="all";}).map(function(c){ return '<option value="'+c.id+'">'+c.name+'</option>'; }).join("")+'</select></label>'+
-    '<label class="fld"><span>איך מנגנים (הערה קצרה)</span><textarea class="tin" id="fExHow" rows="2" maxlength="300"></textarea></label>'+
-    (ex?'':'<label class="fld"><span>תת-תרגיל ראשון</span><input type="text" class="tin" id="fExSub" maxlength="60" value="בסיסי"></label><label class="fld"><span>סטיקינג</span><input type="text" class="tin" id="fExStick" maxlength="80" dir="ltr" placeholder="RLRL"></label>');
-  modal(ex?"עריכת תרגיל":"תרגיל חדש", body, [{t:ex?"שמור":"צור תרגיל",primary:true,fn:function(){
-    var name=$("fExName").value.trim(); if(!name){ RT.toast("תן שם לתרגיל"); return false; }
-    var cat=$("fExCat").value, how=$("fExHow").value.trim();
-    if(ex){ var c=RT.state.customEx.filter(function(x){ return x.id===ex.id; })[0]; if(c){ c.name=name; c.cat=cat; c.how=how; } }
+  var body = '<label class="fld"><span>שם התרגיל</span><input type="text" class="tin" id="fExName" maxlength="60"></label>' +
+    '<label class="fld"><span>איך מנגנים (הערה קצרה)</span><textarea class="tin" id="fExHow" rows="2" maxlength="300"></textarea></label>' +
+    (ex ? '' : '<label class="fld"><span>תת־תרגיל ראשון</span><input type="text" class="tin" id="fExSub" maxlength="60" value="בסיסי"></label><label class="fld"><span>סטיקינג</span><input type="text" class="tin" id="fExStick" maxlength="80" dir="ltr" placeholder="RLRL"></label>');
+  modal(ex ? "עריכת תרגיל" : "תרגיל חדש", body, [{t:ex ? "שמור" : "צור תרגיל", primary:true, fn:function(){
+    var name = $("fExName").value.trim(); if(!name){ RT.toast("תן שם לתרגיל"); return false; }
+    var how = $("fExHow").value.trim();
+    if(ex){ var c = RT.state.customEx.filter(function(x){ return x.id === ex.id; })[0]; if(c){ c.name = name; c.how = how; } }
     else {
-      var id="cx_"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-      RT.state.customEx.push({id:id,name:name,cat:cat,how:how,custom:true});
-      RT.state.custom[id]=[{id:"c_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:$("fExSub").value.trim()||"בסיסי",stick:$("fExStick").value.trim(),custom:true}];
-      openEx=id; RT.ui.cat=cat; RT.saveUi();
+      var id = "cx_" + Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+      RT.state.customEx.push({id:id, name:name, cat:"rud", how:how, custom:true});
+      RT.state.custom[id] = [{id:"c_" + Date.now().toString(36) + Math.random().toString(36).slice(2,6), name:$("fExSub").value.trim() || "בסיסי", stick:$("fExStick").value.trim(), custom:true}];
     }
-    RT.save(); RT.indexSubs(); RT.measure.fill(); renderLibrary(); RT.toast("נשמר ✓");
-  }},{t:"ביטול"}]);
-  if(ex){ $("fExName").value=ex.name; $("fExCat").value=ex.cat; $("fExHow").value=ex.how||""; }
-  else $("fExCat").value=RT.ui.cat==="all"?"rud":RT.ui.cat;
-  $("fExName").focus();
+    RT.save(); RT.indexSubs(); renderCustom(); RT.toast("נשמר ✓");
+  }}, {t:"ביטול"}]);
+  if(ex){ $("fExName").value = ex.name; $("fExHow").value = ex.how || ""; }
 }
-function deleteEx(ex){
-  var subs=RT.allSubs(ex), n=subs.reduce(function(a,s){ return a+RT.entries(s.id).length; },0);
-  confirmBox("למחוק את \""+ex.name+"\"?", "כולל "+subs.length+" תתי-תרגילים"+(n?" ו-"+n+" רשומות":"")+".", "מחק", function(){
-    subs.forEach(function(s){ RT.entries(s.id).forEach(function(x){ RT.sync.del(s.id,x); }); delete RT.state.entries[s.id]; });
-    delete RT.state.custom[ex.id];
-    RT.state.customEx=RT.state.customEx.filter(function(x){ return x.id!==ex.id; });
-    RT.save(); RT.indexSubs(); RT.measure.fill(); openEx=null; renderLibrary(); RT.toast("התרגיל נמחק");
-  });
-}
-$("addEx").addEventListener("click",function(){ exForm(null); });
-// manual logging (as in v1): working tempo or clean max after a real test
-function logForm(id){
-  var s=RT.SUB[id], isTest=RT.EXOF[id].cat==="test";
-  var body='<div class="stick">'+RT.stickHTML(s)+'</div>'+
-    '<div class="fld-row"><label class="fld"><span>BPM (נקי / טמפו עבודה)</span><input type="number" class="tin num" id="fLogBpm" min="20" max="400" inputmode="numeric"></label>'+
-    '<label class="fld"><span>BPM שבו נהיה קשה</span><input type="number" class="tin num" id="fLogHard" min="20" max="400" inputmode="numeric"></label></div>'+
-    '<div class="chips" id="fLogBroke">'+RT.BREAKS.map(function(b){ return '<button type="button" class="chip" aria-pressed="false">'+esc(b)+'</button>'; }).join("")+'</div>'+
-    (isTest?'<label class="fld"><span>חלוקה</span><select class="tin" id="fLogSubdiv"><option value="">לא צוין</option>'+RT.SUBDIVS.map(function(v){ return '<option>'+v+'</option>'; }).join("")+'</select></label>':'')+
-    '<label class="fld"><span>הערות</span><input type="text" class="tin" id="fLogNotes" maxlength="200"></label>'+
-    '<p class="muted small"><b>טמפו עבודה</b> = הקצב שהתאמנת בו (לא משנה את המקסימום) · <b>מקסימום נקי</b> = רק אחרי מבחן אמיתי.</p>';
-  function collect(kind){
-    var bpm=RT.num($("fLogBpm").value), hard=RT.num($("fLogHard").value);
-    if(kind==="work" && !bpm){ RT.toast("הזן את הקצב שבו התאמנת"); return false; }
-    if(kind==="max" && !bpm && !hard){ RT.toast("הזן לפחות ערך BPM אחד"); return false; }
-    var broke=[].map.call(document.querySelectorAll("#fLogBroke .chip.on"),function(x){ return x.textContent; });
-    var o = kind==="work" ? {date:new Date().toISOString(), kind:"work", work:bpm, clean:null, hard:null, broke:broke, notes:$("fLogNotes").value.trim()}
-      : {date:new Date().toISOString(), clean:bpm, hard:hard, broke:broke, notes:$("fLogNotes").value.trim()};
-    var sd=$("fLogSubdiv"); if(sd&&sd.value) o.subdiv=sd.value;
-    RT.addEntry(id,o); renderLibrary();
-    RT.toast(kind==="work"?"טמפו עבודה נרשם: "+bpm+" BPM‏ (המקסימום לא השתנה)":"המקסימום הנקי נשמר ✓");
-  }
-  modal("רישום ידני · "+RT.fullName(id), body, [{t:"מקסימום נקי (מדידה)",primary:true,fn:function(){ return collect("max"); }},{t:"טמפו עבודה",fn:function(){ return collect("work"); }},{t:"ביטול"}]);
-  document.querySelectorAll("#fLogBroke .chip").forEach(function(c){ c.addEventListener("click",function(){ var on=c.classList.toggle("on"); c.setAttribute("aria-pressed",String(on)); }); });
-  $("fLogBpm").focus();
-}
+$("addEx").addEventListener("click", function(){ exForm(null); });
 
-/* ======================= settings ======================= */
+/* ======================= הגדרות ======================= */
 function renderSettings(){
-  applyTheme();
-  var S=RT.sync.state();
-  $("syncCode").value=S.code; $("syncServer").value=S.server;
-  $("syncServerFld").hidden = location.protocol!=="file:";
+  var Sy = RT.sync.state();
+  $("syncCode").value = Sy.code; $("syncServer").value = Sy.server;
+  $("syncServerFld").hidden = location.protocol !== "file:";
   renderSync();
-  $("setRest").value=RT.settings.restSec; $("setMStart").value=RT.settings.measureStart;
-  $("setMStep").value=RT.settings.measureStep; $("setMEvery").value=RT.settings.measureEvery;
-  $("setSubClicks").checked=RT.settings.subClicks!==false;
+  $("setRest").value = RT.settings.restSec;
+  $("setSubClicks").checked = RT.settings.subClicks !== false;
   renderMetroSound();
-  var meta=RT.readJSON(RT.KEYS.meta,{})||{};
-  $("migInfo").textContent = meta.fromV1 ? "הנתונים מגרסה 1 הועברו אוטומטית ב-"+RT.fmtDate(meta.at,true)+". עותק מלא של נתוני גרסה 1 נשמר בדפדפן כגיבוי." : "";
-  renderEditor(); renderWeeklyEditor();
+  var meta = RT.readJSON(RT.KEYS.meta, {}) || {};
+  $("migInfo").textContent = meta.fromV1 ? "הנתונים מגרסה 1 הועברו אוטומטית ב־" + RT.fmtDate(meta.at, true) + ". עותק מלא נשמר בדפדפן כגיבוי." : "";
 }
-/* Google Identity Services. One init for both the button and the quiet re-sign-in: auto_select lets Google
-   hand back a fresh token without a click when this browser already signed in with that account. */
-var gsiInitFor="", gsiMountedFor="", gsiLoading=null;
+/* Google Identity Services: one init for the button and the quiet re-sign-in */
+var gsiInitFor = "", gsiMountedFor = "", gsiLoading = null;
 function loadGsi(){
-  if(window.google&&google.accounts&&google.accounts.id) return Promise.resolve();
+  if(window.google && google.accounts && google.accounts.id) return Promise.resolve();
   if(gsiLoading) return gsiLoading;
-  gsiLoading=new Promise(function(res, rej){
-    var s=document.createElement("script");
-    s.id="gsiScript"; s.src="https://accounts.google.com/gsi/client?hl=he"; s.async=true;
-    s.onload=function(){ res(); };
-    s.onerror=function(){ gsiLoading=null; rej(new Error("gsi")); };
+  gsiLoading = new Promise(function(res, rej){
+    var s = document.createElement("script");
+    s.id = "gsiScript"; s.src = "https://accounts.google.com/gsi/client?hl=he"; s.async = true;
+    s.onload = function(){ res(); };
+    s.onerror = function(){ gsiLoading = null; rej(new Error("gsi")); };
     document.head.appendChild(s);
   });
   return gsiLoading;
 }
 function initGsi(clientId){
-  if(!window.google||!google.accounts||!google.accounts.id) return false;
-  if(gsiInitFor===clientId) return true;
-  gsiInitFor=clientId;
-  google.accounts.id.initialize({
-    client_id: clientId,
-    callback: function(resp){ if(resp&&resp.credential) RT.sync.signIn(resp.credential); },
-    auto_select: true,
-    cancel_on_tap_outside: true,
-    itp_support: true,
-    use_fedcm_for_prompt: true
-  });
+  if(!window.google || !google.accounts || !google.accounts.id) return false;
+  if(gsiInitFor === clientId) return true;
+  gsiInitFor = clientId;
+  google.accounts.id.initialize({client_id:clientId, callback:function(resp){ if(resp && resp.credential) RT.sync.signIn(resp.credential); },
+    auto_select:true, cancel_on_tap_outside:true, itp_support:true, use_fedcm_for_prompt:true});
   return true;
 }
 function mountGsi(clientId){
-  if(gsiMountedFor===clientId && $("googleBtn") && $("googleBtn").childNodes.length) return;
-  gsiMountedFor=clientId;
+  if(gsiMountedFor === clientId && $("googleBtn") && $("googleBtn").childNodes.length) return;
+  gsiMountedFor = clientId;
   loadGsi().then(function(){
     if(!initGsi(clientId)) return;
-    var el=$("googleBtn"); if(!el) return;
-    el.innerHTML="";
-    google.accounts.id.renderButton(el, {theme:"outline", size:"large", shape:"pill", text:"signin_with", locale:"he", width:240});
-  }, function(){ gsiMountedFor=""; var h=$("googleHint"); if(h){ h.hidden=false; h.textContent="כפתור Google לא נטען. בדוק את החיבור ונסה לרענן."; } });
+    var b = $("googleBtn"); if(!b) return;
+    b.innerHTML = "";
+    google.accounts.id.renderButton(b, {theme:"outline", size:"large", shape:"pill", text:"signin_with", locale:"he", width:240});
+  }, function(){ gsiMountedFor = ""; var h = $("googleHint"); if(h){ h.hidden = false; h.textContent = "כפתור Google לא נטען. בדוק את החיבור ונסה לרענן."; } });
 }
-// Quiet re-sign-in when the Google token ran out and there is no long session (or it was rejected).
-var lastSilent=0;
+var lastSilent = 0;
 function silentGoogle(){
-  var id=RT.sync.clientId();
-  if(!id || !RT.sync.needsRefresh() || navigator.onLine===false) return;
-  if(Date.now()-lastSilent < 10*60000) return;                // Google itself also rate-limits auto sign-in
-  lastSilent=Date.now();
+  var id = RT.sync.clientId();
+  if(!id || !RT.sync.needsRefresh() || navigator.onLine === false) return;
+  if(Date.now() - lastSilent < 10*60000) return;
+  lastSilent = Date.now();
   loadGsi().then(function(){ if(initGsi(id)) google.accounts.id.prompt(); }, function(){});
 }
-RT.sync.silent=silentGoogle;
+RT.sync.silent = silentGoogle;
 function renderAccount(){
-  var slot=$("googleSlot"); if(!slot||!RT.sync||!RT.sync.account) return;
-  var id=RT.sync.clientId(), a=RT.sync.account();
-  slot.hidden=!id;
-  var showWho=a.signedIn||a.expired;
-  $("googleSigned").hidden=!showWho;
-  $("googleBtn").hidden=!!a.signedIn;
-  $("googleWho").textContent=showWho?("מחובר: "+(a.email||a.name||"חשבון Google")):"";
-  $("googleHint").hidden=!!a.signedIn;
-  $("googleHint").textContent=a.expired?"פג תוקף הכניסה. היכנס שוב עם Google.":"כל חשבון Google רואה רק את התרגולים שלו. בלי כניסה הנתונים נשארים במכשיר.";
-  var opened=$("claimBox").dataset.open==="1";
-  var pending=a.signedIn&&a.hold&&!a.claimChecked;
-  var showClaim=a.signedIn&&!a.claimed&&a.claimChecked&&(a.hold||opened);
-  $("claimPending").hidden=!pending;
-  $("claimBox").hidden=!showClaim;
-  $("claimLink").hidden=!(a.signedIn&&!a.claimed&&a.claimChecked&&!showClaim);
-  $("claimedNote").hidden=!(a.signedIn&&a.claimed);
-  $("legacyCode").hidden=!!(a.signedIn||a.expired);
-  if(id&&!a.signedIn) mountGsi(id);
-  if(id&&a.expired) silentGoogle();
+  var slot = $("googleSlot"); if(!slot) return;
+  var id = RT.sync.clientId(), a = RT.sync.account(), pv = RT.isPreview();
+  slot.hidden = !id;
+  var showWho = a.signedIn || a.expired;
+  $("googleSigned").hidden = !showWho;
+  $("googleBtn").hidden = !!a.signedIn;
+  $("googleWho").textContent = showWho ? ("מחובר: " + (a.email || a.name || "חשבון Google")) : "";
+  $("googleHint").hidden = !!a.signedIn;
+  $("googleHint").textContent = a.expired ? "פג תוקף הכניסה. היכנס שוב עם Google." : "כל חשבון Google רואה רק את התרגולים שלו. בלי כניסה הנתונים נשארים במכשיר.";
+  var opened = $("claimBox").dataset.open === "1";
+  var pending = a.signedIn && a.hold && !a.claimChecked;
+  var showClaim = !pv && a.signedIn && !a.claimed && a.claimChecked && (a.hold || opened);
+  $("claimPending").hidden = !pending;
+  $("claimBox").hidden = !showClaim;
+  $("claimLink").hidden = pv || !(a.signedIn && !a.claimed && a.claimChecked && !showClaim);
+  $("claimedNote").hidden = !(a.signedIn && a.claimed);
+  $("legacyCode").hidden = !!(a.signedIn || a.expired);
+  if(id && !a.signedIn) mountGsi(id);
+  if(id && a.expired) silentGoogle();
 }
 function renderSync(){
   renderAccount();
-  var S=RT.sync.state(), st=RT.sync.status(), LBL={none:"לא מוגדר",ok:"מסונכרן",wait:"ממתין",err:"שגיאה",hold:"ממתין לשיוך"};
-  document.querySelectorAll("[data-sync-dot]").forEach(function(d){ d.className="sync-dot "+(st==="none"||st==="hold"?"":st); d.title="סנכרון: "+(LBL[st]||st); });
-  var box=$("syncStatus"); if(!box) return;
-  var h='סטטוס: <b data-st="'+st+'">'+LBL[st]+'</b>', n=RT.sync.pending();
-  if(st==="none"){
-    var a=RT.sync.account();
-    if(a.expired) h+=' · פג תוקף הכניסה. היכנס שוב עם Google';
-    else h+=' · הזן קוד גישה'+($("syncServerFld").hidden?'':' וכתובת שרת')+' ולחץ „שמור”';
-  } else if(st==="hold"){
-    h+=' · אפשר לשייך היסטוריה קיימת, או להמשיך עם חשבון ריק';
-    if(S.lastErr) h+='<br><span class="bad">'+esc(S.lastErr)+'</span>';
+  var Sy = RT.sync.state(), st = RT.sync.status(), LBL = {none:"לא מוגדר", ok:RT.isPreview() ? "קריאה בלבד" : "מסונכרן", wait:"ממתין", err:"שגיאה", hold:"ממתין לשיוך"};
+  document.querySelectorAll("[data-sync-dot]").forEach(function(d){ d.className = "sync-dot " + (st === "none" || st === "hold" ? "" : st); d.title = "סנכרון: " + (LBL[st] || st); });
+  var box = $("syncStatus"); if(!box) return;
+  var h = 'סטטוס: <b data-st="' + st + '">' + LBL[st] + '</b>', n = RT.sync.pending();
+  if(st === "none"){
+    var a = RT.sync.account();
+    if(a.expired) h += ' · פג תוקף הכניסה. היכנס שוב עם Google';
+    else h += ' · הזן קוד גישה' + ($("syncServerFld").hidden ? '' : ' וכתובת שרת') + ' ולחץ „שמור”';
+  } else if(st === "hold"){
+    h += RT.isPreview() ? ' · בתצוגה המקדימה אין שיוך היסטוריה' : ' · אפשר לשייך היסטוריה קיימת, או להמשיך עם חשבון ריק';
+    if(Sy.lastErr) h += '<br><span class="bad">' + esc(Sy.lastErr) + '</span>';
   } else {
-    if(RT.sync.busy()) h+=' · מסנכרן…';
-    else if(n) h+=' · <span data-sync-pending>'+n+'</span> שינויים ממתינים';
-    if(S.lastOk) h+='<br>סונכרן לאחרונה: <span data-sync-last>'+RT.fmtDate(S.lastOk,true)+'</span>';
-    if(S.counts) h+=' · <span data-sync-count>'+(S.counts.total||0)+'</span> רשומות בענן';
-    if(S.lastOk) h+=' · התקבלו עכשיו: <span data-sync-received>'+(S.received||0)+'</span>';
-    if(st==="err") h+='<br><span class="bad">'+esc(S.lastErr)+(S.authErr?' – בדוק את הקוד ולחץ „שמור”':' – ננסה שוב אוטומטית')+'</span>';
+    if(RT.sync.busy()) h += ' · מסנכרן…';
+    else if(n && !RT.isPreview()) h += ' · <span data-sync-pending>' + n + '</span> שינויים ממתינים';
+    if(Sy.lastOk) h += '<br>' + (RT.isPreview() ? 'נקרא לאחרונה' : 'סונכרן לאחרונה') + ': <span data-sync-last>' + RT.fmtDate(Sy.lastOk, true) + '</span>';
+    if(Sy.counts) h += ' · <span data-sync-count>' + (Sy.counts.total || 0) + '</span> רשומות בענן';
+    if(Sy.lastOk) h += ' · התקבלו עכשיו: <span data-sync-received>' + (Sy.received || 0) + '</span>';
+    if(st === "err") h += '<br><span class="bad">' + esc(Sy.lastErr) + (Sy.authErr ? ' – בדוק את הקוד ולחץ „שמור”' : ' – ננסה שוב אוטומטית') + '</span>';
   }
-  box.innerHTML=h;
+  box.innerHTML = h;
 }
 RT.sync.onChange(renderSync);
-RT.sync.onApplied(function(){ if(!RT.measure.active()) RT.measure.fill(); if(route!=="practice" && !RT.measure.active()) renderRoute(); });
+RT.sync.onApplied(function(){ if(route !== "practice" && route !== "baseline") renderRoute(); });
 function saveSync(){
-  var code=$("syncCode").value, server=$("syncServer").value;
-  if(!RT.sync.setConfig(code, server)){ RT.toast("כתובת השרת צריכה להתחיל ב-https://"); $("syncServer").focus(); return false; }
+  if(!RT.sync.setConfig($("syncCode").value, $("syncServer").value)){ RT.toast("כתובת השרת צריכה להתחיל ב־https://"); $("syncServer").focus(); return false; }
   return true;
 }
-function syncDirty(){ var S=RT.sync.state(); return $("syncCode").value.trim()!==S.code || $("syncServer").value.trim()!==S.server; }
-$("syncSave").addEventListener("click",function(){
+function syncDirty(){ var Sy = RT.sync.state(); return $("syncCode").value.trim() !== Sy.code || $("syncServer").value.trim() !== Sy.server; }
+$("syncSave").addEventListener("click", function(){
   if(!saveSync()) return;
-  var a=RT.sync.account();
-  RT.toast(RT.sync.configured()?(a.hold?"נשמר":"נשמר – הסנכרון מתחיל"):(RT.sync.state().code?"חסרה כתובת שרת":"הסנכרון כבוי"));
+  var a = RT.sync.account();
+  RT.toast(RT.sync.configured() ? (a.hold ? "נשמר" : "נשמר – הסנכרון מתחיל") : (RT.sync.state().code ? "חסרה כתובת שרת" : "הסנכרון כבוי"));
 });
-["syncCode","syncServer"].forEach(function(id){ $(id).addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); $("syncSave").click(); } }); });
-$("syncTest").addEventListener("click",function(){
+["syncCode","syncServer"].forEach(function(id){ $(id).addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); $("syncSave").click(); } }); });
+$("syncTest").addEventListener("click", function(){
   if(syncDirty() && !saveSync()) return;
-  if(!RT.sync.configured()){ RT.toast(RT.sync.account().signedIn?"חסרה כתובת שרת":"קודם הזן קוד גישה"); return; }
-  $("syncStatus").innerHTML='סטטוס: <b>בודק חיבור…</b>';
-  RT.sync.test().then(function(j){ RT.toast("החיבור תקין ✓ · "+((j.counts&&j.counts.total)||0)+" רשומות בענן"); },
-    function(e){ RT.toast("החיבור נכשל ✗ "+(e&&e.message||"")); });
+  if(!RT.sync.configured()){ RT.toast(RT.sync.account().signedIn ? "חסרה כתובת שרת" : "קודם הזן קוד גישה"); return; }
+  $("syncStatus").innerHTML = 'סטטוס: <b>בודק חיבור…</b>';
+  RT.sync.test().then(function(j){ RT.toast("החיבור תקין ✓ · " + ((j.counts && j.counts.total) || 0) + " רשומות בענן"); }, function(e){ RT.toast("החיבור נכשל ✗ " + (e && e.message || "")); });
 });
-$("syncNow").addEventListener("click",function(){
+$("syncNow").addEventListener("click", function(){
   if(syncDirty() && !saveSync()) return;
-  if(RT.sync.account().hold){ RT.toast("קודם לשייך את ההיסטוריה, או להמשיך בלי שיוך"); return; }
-  if(!RT.sync.full()) RT.toast(RT.sync.account().signedIn?"חסרה כתובת שרת":"קודם הזן קוד גישה");
+  if(RT.sync.account().hold && !RT.isPreview()){ RT.toast("קודם לשייך את ההיסטוריה, או להמשיך בלי שיוך"); return; }
+  if(!RT.sync.full()) RT.toast(RT.sync.account().signedIn ? "חסרה כתובת שרת" : "קודם הזן קוד גישה");
 });
-$("googleOut").addEventListener("click",function(){ RT.sync.signOut(); });
-$("claimBtn").addEventListener("click",function(){
-  var btn=$("claimBtn"); btn.disabled=true;
-  RT.sync.claim($("claimCode").value).then(function(){
-    btn.disabled=false; $("claimBox").dataset.open="";
-    RT.toast("ההיסטוריה שויכה לחשבון הזה"); renderAccount();
-  }, function(e){ btn.disabled=false; RT.toast(e&&e.message||"השיוך נכשל"); renderAccount(); });
+$("googleOut").addEventListener("click", function(){ RT.sync.signOut(); });
+$("claimBtn").addEventListener("click", function(){
+  var btn = $("claimBtn"); btn.disabled = true;
+  RT.sync.claim($("claimCode").value).then(function(){ btn.disabled = false; $("claimBox").dataset.open = ""; RT.toast("ההיסטוריה שויכה לחשבון הזה"); renderAccount(); },
+    function(e){ btn.disabled = false; RT.toast(e && e.message || "השיוך נכשל"); renderAccount(); });
 });
-$("claimSkip").addEventListener("click",function(){
-  RT.sync.skipClaim(); $("claimBox").dataset.open="";
-  RT.toast("החשבון מתחיל בלי היסטוריה קודמת"); renderAccount();
-});
-$("claimLink").addEventListener("click",function(){ $("claimBox").dataset.open="1"; renderAccount(); $("claimCode").focus(); });
-$("claimCode").addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); $("claimBtn").click(); } });
-$("syncExport").addEventListener("click",function(){ $("exportBtn").click(); });
-function bindNum(id,key,min,max){
-  $(id).addEventListener("change",function(){ var v=parseInt($(id).value,10); if(!isFinite(v)) v=RT.DEFAULT_SETTINGS[key]; v=Math.max(min,Math.min(max,v)); $(id).value=v; RT.settings[key]=v; RT.saveSettings(); if(key.indexOf("measure")===0 && !RT.measure.active()) RT.measure.setupFor(M.sub); });
-}
-bindNum("setRest","restSec",3,120); bindNum("setMStart","measureStart",0,100); bindNum("setMStep","measureStep",1,30); bindNum("setMEvery","measureEvery",5,300);
-$("setSubClicks").addEventListener("change",function(){ RT.settings.subClicks=$("setSubClicks").checked; RT.saveSettings(); });
-/* metronome sound / volume / loud mode (settings card + compact selector on the practice screen) */
+$("claimSkip").addEventListener("click", function(){ RT.sync.skipClaim(); $("claimBox").dataset.open = ""; RT.toast("החשבון מתחיל בלי היסטוריה קודמת"); renderAccount(); });
+$("claimLink").addEventListener("click", function(){ $("claimBox").dataset.open = "1"; renderAccount(); $("claimCode").focus(); });
+$("claimCode").addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); $("claimBtn").click(); } });
+$("setRest").addEventListener("change", function(){ var v = parseInt(this.value, 10); if(!isFinite(v)) v = RT.DEFAULT_SETTINGS.restSec; v = Math.max(3, Math.min(120, v)); this.value = v; RT.settings.restSec = v; RT.saveSettings(); });
+$("setSubClicks").addEventListener("change", function(){ RT.settings.subClicks = this.checked; RT.saveSettings(); });
 function renderMetroSound(){
-  var S=RT.settings;
-  document.querySelectorAll("#metroSoundSeg [data-sound]").forEach(function(b){ var on=b.dataset.sound===S.metroSound; b.classList.toggle("on",on); b.setAttribute("aria-checked",String(on)); });
-  $("pSound").value=S.metroSound;
-  $("setVol").value=S.metroVolume; $("setVolVal").textContent=S.metroVolume;
-  $("setLoud").checked=S.metroLoud;
+  var St = RT.settings;
+  document.querySelectorAll("#metroSoundSeg [data-sound]").forEach(function(b){ var on = b.dataset.sound === St.metroSound; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
+  $("setVol").value = St.metroVolume; $("setVolVal").textContent = St.metroVolume;
+  $("setLoud").checked = St.metroLoud;
 }
-function setMetro(patch){
-  Object.assign(RT.settings,patch); RT.normMetroSettings(RT.settings); RT.saveSettings();
-  RT.metro.applySound(); renderMetroSound();
-}
-document.querySelectorAll("#metroSoundSeg [data-sound]").forEach(function(b){ b.addEventListener("click",function(){ setMetro({metroSound:b.dataset.sound}); RT.metro.preview(); }); });
-$("pSound").addEventListener("change",function(){ setMetro({metroSound:$("pSound").value}); this.blur(); });
-$("setVol").addEventListener("input",function(){ setMetro({metroVolume:+$("setVol").value}); });
-$("setLoud").addEventListener("change",function(){ setMetro({metroLoud:$("setLoud").checked}); });
-$("metroPreview").addEventListener("click",function(){ RT.metro.preview(); });
+function setMetro(patch){ Object.assign(RT.settings, patch); RT.normMetroSettings(RT.settings); RT.saveSettings(); RT.metro.applySound(); renderMetroSound(); }
+document.querySelectorAll("#metroSoundSeg [data-sound]").forEach(function(b){ b.addEventListener("click", function(){ setMetro({metroSound:b.dataset.sound}); RT.metro.preview(); }); });
+$("setVol").addEventListener("input", function(){ setMetro({metroVolume:+$("setVol").value}); });
+$("setLoud").addEventListener("change", function(){ setMetro({metroLoud:$("setLoud").checked}); });
+$("metroPreview").addEventListener("click", function(){ RT.metro.preview(); });
 renderMetroSound();
-
-/* routine editor */
-function linkOptions(sel){
-  var h='<option value=""'+(sel===""?" selected":"")+'>ללא קישור</option>';
-  RT.allEx().forEach(function(ex){ var subs=RT.allSubs(ex); if(!subs.length) return;
-    h+='<optgroup label="'+esc(ex.name)+'">'+subs.map(function(s){ return '<option value="'+esc(s.id)+'"'+(s.id===sel?" selected":"")+'>'+esc(s.name)+'</option>'; }).join("")+'</optgroup>'; });
-  return h;
-}
-function renderEditor(){
-  var box=$("routineEditor"), steps=RT.routine(); box.innerHTML="";
-  $("edMeta").textContent=steps.length+" שלבים · "+RT.routineMinutes()+" דק'";
-  steps.forEach(function(s,i){
-    var row=el("div",{"class":"ed-row","data-i":i});
-    row.innerHTML='<div class="ed-n">'+(i+1)+'</div><div class="ed-f">'+
-      '<input type="text" class="tin" data-k="title" maxlength="60" aria-label="שם השלב" value="'+esc(s.title)+'">'+
-      '<input type="text" class="tin" data-k="desc" maxlength="140" aria-label="תיאור" placeholder="תיאור קצר" value="'+esc(s.desc)+'">'+
-      '<div class="ed-line"><label>דק׳ <input type="number" class="tin num sm" data-k="min" min="0.25" max="60" step="0.25" value="'+s.min+'"></label>'+
-      '<label>BPM <input type="number" class="tin num sm" data-k="bpm" min="30" max="300" value="'+s.bpm+'"></label>'+
-      '<label>חלוקה <select class="tin sm" data-k="sub">'+[1,2,3,4].map(function(v){ return '<option value="'+v+'"'+(v===s.sub?" selected":"")+'>'+RT.subName(v)+'</option>'; }).join("")+'</select></label>'+
-      '<label class="grow">מקושר ל <select class="tin sm" data-k="link">'+linkOptions(RT.stepLink(i))+'</select></label></div></div>'+
-      '<div class="ed-a"><button type="button" class="ib" data-mv="-1" aria-label="הזז למעלה"'+(i===0?" disabled":"")+'>▲</button><button type="button" class="ib" data-mv="1" aria-label="הזז למטה"'+(i===steps.length-1?" disabled":"")+'>▼</button><button type="button" class="ib del" data-rm aria-label="מחק שלב"'+(steps.length<2?" disabled":"")+'>×</button></div>';
-    row.querySelectorAll("[data-k]").forEach(function(inp){
-      inp.addEventListener("change",function(){
-        var k=inp.dataset.k, v=inp.value;
-        if(k==="min"){ v=Math.max(0.25,Math.min(60,parseFloat(v)||s.min)); inp.value=v; }
-        if(k==="bpm"){ v=RT.clampBpm(RT.num(v)||s.bpm); inp.value=v; }
-        if(k==="sub") v=+v;
-        if(k==="title"){ v=v.trim()||"שלב"; }
-        s[k]=v; RT.savePlan(); $("edMeta").textContent=steps.length+" שלבים · "+RT.routineMinutes()+" דק'";
-      });
-    });
-    row.querySelectorAll("[data-mv]").forEach(function(b){ b.addEventListener("click",function(){
-      if(RT.practice.active()){ RT.toast("אי אפשר לשנות סדר בזמן שגרה פעילה"); return; }
-      var j=i+(+b.dataset.mv); var t=steps[i]; steps[i]=steps[j]; steps[j]=t; RT.savePlan(); renderEditor(); }); });
-    row.querySelector("[data-rm]").addEventListener("click",function(){
-      if(RT.practice.active()){ RT.toast("אי אפשר למחוק שלב בזמן שגרה פעילה"); return; }
-      confirmBox("למחוק את השלב \""+s.title+"\"?","","מחק",function(){ steps.splice(i,1); RT.savePlan(); renderEditor(); }); });
-    box.appendChild(row);
-  });
-}
-$("edAdd").addEventListener("click",function(){ RT.routine().push({title:"שלב חדש",desc:"",min:3,bpm:80,sub:1,link:""}); RT.savePlan(); renderEditor(); });
-$("edReset").addEventListener("click",function(){
-  if(RT.practice.active()){ RT.toast("קודם סיים את השגרה הפעילה"); return; }
-  confirmBox("לחזור לשגרת ברירת המחדל?","5 השלבים המקוריים (25 דק') עם הקצבים מגרסה 1.","החזר",function(){ RT.plan.routine2=RT.routineFromV1({}); RT.savePlan(); renderEditor(); });
-});
-function renderWeeklyEditor(){
-  var ol=$("weeklyEditor"); ol.innerHTML="";
-  RT.plan.weekly.forEach(function(id,i){
-    var li=el("li",{"class":"step"});
-    li.innerHTML='<div class="step-b static"><span class="step-n">'+(i+1)+'</span><span class="step-t"><b>'+esc(RT.fullName(id))+'</b></span><button type="button" class="ib" data-mv="-1" aria-label="למעלה"'+(i===0?" disabled":"")+'>▲</button><button type="button" class="ib del" aria-label="הסר מהרשימה">×</button></div>';
-    li.querySelector(".del").addEventListener("click",function(){ RT.plan.weekly.splice(i,1); RT.savePlan(); renderWeeklyEditor(); });
-    li.querySelector("[data-mv]").addEventListener("click",function(){ var t=RT.plan.weekly[i-1]; RT.plan.weekly[i-1]=id; RT.plan.weekly[i]=t; RT.savePlan(); renderWeeklyEditor(); });
-    ol.appendChild(li);
-  });
-  RT.fillSubSelect($("weeklyAddSel"));
-}
-$("weeklyAdd").addEventListener("click",function(){ var v=$("weeklyAddSel").value; if(!v) return; if(RT.plan.weekly.indexOf(v)>=0){ RT.toast("כבר ברשימה"); return; } RT.plan.weekly.push(v); RT.savePlan(); renderWeeklyEditor(); });
-
-/* import / export */
-$("exportBtn").addEventListener("click",function(){
-  var blob=new Blob([JSON.stringify(RT.exportPayload(),null,2)],{type:"application/json"});
-  var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="rudiments-"+RT.ymd(new Date())+".json";
-  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },500);
+/* export / import (import only adds what is missing; it never replaces or deletes) */
+$("exportBtn").addEventListener("click", function(){
+  var payload = RT.exportPayload(); payload.studio = S.raw();
+  var blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
+  var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "rudiments-" + RT.ymd(new Date()) + ".json";
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
   RT.toast("קובץ הנתונים הורד");
 });
-$("importBtn").addEventListener("click",function(){ $("importFile").value=""; $("importFile").click(); });
-$("importFile").addEventListener("change",function(){
-  var f=$("importFile").files&&$("importFile").files[0]; if(!f) return;
-  var rd=new FileReader();
-  rd.onload=function(){
-    var p; try{ p=RT.parseImport(rd.result); }catch(e){ RT.toast("הקובץ אינו קובץ נתונים תקין"); return; }
-    modal("ייבוא נתונים", '<p>נמצאו <b>'+p.n+'</b> רשומות'+(p.nc?' ו-'+p.nc+' תרגילים/תתי-תרגילים אישיים':'')+' בקובץ.</p><p class="muted small"><b>החלפה</b> – מחליפה את כל הנתונים הקיימים (מומלץ לקובץ הנתונים המתוקן מ-17.10). <b>מיזוג</b> – מוסיפה רק רשומות חדשות.</p>',
-      [{t:"החלפה",primary:true,fn:function(){ doImport(p,true); }},{t:"מיזוג",fn:function(){ doImport(p,false); }},{t:"ביטול"}]);
+$("importBtn").addEventListener("click", function(){ $("importFile").value = ""; $("importFile").click(); });
+$("importFile").addEventListener("change", function(){
+  var f = $("importFile").files && $("importFile").files[0]; if(!f) return;
+  var rd = new FileReader();
+  rd.onload = function(){
+    var p; try{ p = RT.parseImport(rd.result); }catch(e){ RT.toast("הקובץ אינו קובץ נתונים תקין"); return; }
+    modal("ייבוא נתונים", '<p>נמצאו <b>' + p.n + '</b> רשומות' + (p.nc ? ' ו־' + p.nc + ' תרגילים אישיים' : '') + ' בקובץ. יתווספו רק רשומות שעוד אין במכשיר.</p>',
+      [{t:"ייבוא", primary:true, fn:function(){ RT.applyImport(p, false); renderRoute(); RT.toast("הנתונים מוזגו בהצלחה"); }}, {t:"ביטול"}]);
   };
   rd.readAsText(f);
 });
-function doImport(p,replace){
-  RT.applyImport(p,replace); RT.measure.fill(); RT.sync.full();
-  renderRoute(); RT.practice.renderSteps();
-  RT.toast(replace?"הנתונים הוחלפו בהצלחה":"הנתונים מוזגו בהצלחה");
-}
 
 /* ======================= dialogs ======================= */
-var modalKeep=null;
+var modalKeep = null;
 function modal(title, bodyHTML, btns){
-  $("modalTitle").textContent=title; $("modalBody").innerHTML=bodyHTML;
-  var bx=$("modalBtns"); bx.innerHTML="";
+  $("modalTitle").textContent = title; $("modalBody").innerHTML = bodyHTML;
+  var bx = $("modalBtns"); bx.innerHTML = "";
   btns.forEach(function(b){
-    var n=el("button",{"type":"button","class":"btn"+(b.primary?" primary":"")+(b.danger?" danger":"")},esc(b.t));
-    n.addEventListener("click",function(){ if(b.fn && b.fn()===false) return; closeModal(); });
+    var n = el("button", {"type":"button", "class":"btn" + (b.primary ? " primary" : "")}, esc(b.t));
+    n.addEventListener("click", function(){ if(b.fn && b.fn() === false) return; closeModal(); });
     bx.appendChild(n);
   });
-  modalKeep=document.activeElement;
-  $("modal").hidden=false;
+  modalKeep = document.activeElement;
+  $("modal").hidden = false;
 }
-function closeModal(){ $("modal").hidden=true; if(modalKeep&&modalKeep.focus) try{ modalKeep.focus(); }catch(e){} }
-function confirmBox(title, text, okText, fn){ modal(title, text?'<p>'+esc(text)+'</p>':'', [{t:okText,primary:true,danger:true,fn:fn},{t:"ביטול"}]); }
-$("modal").addEventListener("click",function(e){ if(e.target===$("modal")) closeModal(); });
-RT.modal=modal;
-
-/* ======================= practice screen wiring + focus ======================= */
-$("pPlay").addEventListener("click",function(){ RT.practice.togglePause(); });
-$("fPlay").addEventListener("click",function(){ RT.practice.togglePause(); });
-$("pNext").addEventListener("click",function(){ RT.practice.next(); });
-$("pPrev").addEventListener("click",function(){ RT.practice.prev(); });
-$("pStop").addEventListener("click",function(){ RT.practice.stop(); });
-document.querySelectorAll("[data-adj]").forEach(function(b){ b.addEventListener("click",function(){ RT.practice.adjust(+b.dataset.adj); }); });
-document.querySelectorAll("[data-rate]").forEach(function(b){ b.addEventListener("click",function(){ RT.practice.rate(b.dataset.rate); }); });
-document.querySelectorAll("[data-raise]").forEach(function(b){ b.addEventListener("click",function(){ RT.practice.raise(b.dataset.raise==="accept"); }); });
-/* gap metronome toggle (practice screen) */
-function renderGap(){
-  var g=RT.metro.gap;
-  $("gapOn").checked=g.on; $("gapPlay").value=g.play; $("gapMute").value=g.mute;
-  $("gapNums").classList.toggle("off",!g.on);
-}
-$("gapOn").addEventListener("change",function(){ RT.metro.setGap({on:$("gapOn").checked}); renderGap(); this.blur(); });
-["gapPlay","gapMute"].forEach(function(id){
-  $(id).addEventListener("change",function(){ var o={}; o[id==="gapPlay"?"play":"mute"]=$(id).value; RT.metro.setGap(o); renderGap(); });
-});
-renderGap();
-RT.recorder.init();
-function focusOpen(){ return !$("focus").hidden; }
-function setFocus(on){
-  $("focus").hidden=!on;
-  document.body.classList.toggle("focus-on",on);
-  if(on){
-    if(route!=="practice") RT.go("practice");
-    var fe=document.documentElement; if(fe.requestFullscreen && !document.fullscreenElement){ var pr=fe.requestFullscreen(); if(pr&&pr.catch) pr.catch(function(){}); }
-    RT.practice.render();
-  } else if(document.fullscreenElement && document.exitFullscreen){ var q=document.exitFullscreen(); if(q&&q.catch) q.catch(function(){}); }
-}
-RT.setFocus=setFocus;
-$("focusBtn").addEventListener("click",function(){ setFocus(true); });
-$("focusExit").addEventListener("click",function(){ setFocus(false); });
-document.addEventListener("fullscreenchange",function(){ if(!document.fullscreenElement && focusOpen()) setFocus(false); });
+function closeModal(){ $("modal").hidden = true; if(modalKeep && modalKeep.focus) try{ modalKeep.focus(); }catch(e){} }
+$("modal").addEventListener("click", function(e){ if(e.target === $("modal")) closeModal(); });
+RT.modal = modal;
 
 /* ======================= keyboard ======================= */
-document.addEventListener("keydown",function(e){
-  var tag=(e.target.tagName||"").toLowerCase();
-  if(tag==="input"||tag==="textarea"||tag==="select"||e.target.isContentEditable) return;
-  if(e.ctrlKey||e.metaKey||e.altKey) return;
-  if(!$("modal").hidden){ if(e.key==="Escape"){ e.preventDefault(); closeModal(); } return; }
-  var inPractice=route==="home"||route==="practice"||focusOpen(), inMeasure=route==="measure"&&!focusOpen();
-  if(inMeasure){
-    if(e.code==="Space"){ e.preventDefault(); if(M.phase==="setup") RT.measure.go(); else RT.measure.mark(); }
-    else if(e.key==="Escape" && RT.measure.active()){ e.preventDefault(); RT.measure.cancel(); }
-    return;
+document.addEventListener("keydown", function(e){
+  var tag = (e.target.tagName || "").toLowerCase();
+  if(tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable) return;
+  if(e.ctrlKey || e.metaKey || e.altKey) return;
+  if(!$("modal").hidden){ if(e.key === "Escape"){ e.preventDefault(); closeModal(); } return; }
+  var k = e.key;
+  if(route === "practice"){
+    var P = SES.state();
+    if(e.code === "Space"){ e.preventDefault(); if(e.target.blur) e.target.blur(); RT.ensureAudio(); SES.togglePause(); }
+    else if(k === "ArrowUp"){ e.preventDefault(); SES.adjust(e.shiftKey ? 5 : 1); }
+    else if(k === "ArrowDown"){ e.preventDefault(); SES.adjust(e.shiftKey ? -5 : -1); }
+    else if((k === "1" || k === "2" || k === "3") && P.phase === "rest"){ e.preventDefault(); SES.rate({"1":"clean", "2":"ok", "3":"broke"}[k]); }
+    else if(k === "Enter" && P.phase === "rest"){ e.preventDefault(); SES.next(); }
+    else if(k === "Escape"){ e.preventDefault(); exitPractice(); }
+  } else if(route === "baseline"){
+    if(e.code === "Space"){ e.preventDefault(); if(e.target.blur) e.target.blur(); RT.ensureAudio(); BL.play(); }
+    else if(k === "ArrowUp"){ e.preventDefault(); BL.adjust(e.shiftKey ? 5 : 1); }
+    else if(k === "ArrowDown"){ e.preventDefault(); BL.adjust(e.shiftKey ? -5 : -1); }
   }
-  if(!inPractice) return;
-  var k=e.key;
-  if(e.code==="Space"){ e.preventDefault(); if(e.target.blur) e.target.blur(); RT.practice.togglePause(); }
-  else if(k==="ArrowUp"){ e.preventDefault(); RT.practice.adjust(e.shiftKey?5:1); }
-  else if(k==="ArrowDown"){ e.preventDefault(); RT.practice.adjust(e.shiftKey?-5:-1); }
-  else if(k==="ArrowLeft"){ e.preventDefault(); RT.practice.next(); }   // RTL: left = forward
-  else if(k==="ArrowRight"){ e.preventDefault(); RT.practice.prev(); }
-  else if(k==="1"||k==="2"||k==="3"){ e.preventDefault(); RT.practice.rate({"1":"clean","2":"ok","3":"broke"}[k]); }
-  else if(k==="f"||k==="F"||e.code==="KeyF"){ e.preventDefault(); setFocus(!focusOpen()); }
-  else if(k==="Escape"){ if(focusOpen()){ e.preventDefault(); setFocus(false); } }
 });
-
-document.addEventListener("click",function(e){
-  var b=e.target.closest&&e.target.closest(".info-btn");
-  if(!b) return;
-  var pop=document.getElementById(b.getAttribute("aria-controls"));
-  if(!pop) return;
-  var open=pop.hidden;
-  pop.hidden=!open;
-  b.setAttribute("aria-expanded", open?"true":"false");
-});
-
-/* ======================= boot ======================= */
-RT.onChange(function(what){ if(what==="plan" && route==="home") renderHome(); });
-RT.measure.init();
-applyTheme();
-if(!location.hash) history.replaceState(null,"","#home");
-go();
-if(RT.migratedNow) RT.toast("הנתונים מגרסה 1 הועברו ✓ (נשמר גיבוי)");
-document.addEventListener("visibilitychange",function(){ if(!document.hidden && route==="home") renderHome(); });
-
-// test / debugging hooks
 
 /* ======================= PWA install ======================= */
 (function(){
-  var installBtn=document.getElementById("installBtn");
-  var iosHint=document.getElementById("iosInstallHint");
-  var done=document.getElementById("installDone");
-  var installEvt=null;
-  function isStandalone(){
-    return (window.matchMedia && matchMedia("(display-mode: standalone)").matches)
-      || window.navigator.standalone===true;
-  }
-  function isIos(){
-    var ua=navigator.userAgent||"";
-    var iOS=/iPad|iPhone|iPod/.test(ua) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
-    return iOS && !window.MSStream;
-  }
-  if(isStandalone()){
-    if(installBtn) installBtn.hidden=true;
-    if(iosHint) iosHint.hidden=true;
-    if(done) done.hidden=false;
-  }else if(isIos() && iosHint){
-    iosHint.hidden=false;
-  }
-  window.addEventListener("beforeinstallprompt", function(e){
-    e.preventDefault();
-    installEvt=e;
-    if(installBtn) installBtn.hidden=false;
-    if(iosHint) iosHint.hidden=true;
+  var installBtn = $("installBtn"), iosHint = $("iosInstallHint"), done = $("installDone"), installEvt = null;
+  function isStandalone(){ return (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true; }
+  function isIos(){ var ua = navigator.userAgent || ""; return (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) && !window.MSStream; }
+  if(isStandalone()){ installBtn.hidden = true; iosHint.hidden = true; done.hidden = false; }
+  else if(isIos()) iosHint.hidden = false;
+  window.addEventListener("beforeinstallprompt", function(e){ e.preventDefault(); installEvt = e; installBtn.hidden = false; iosHint.hidden = true; });
+  window.addEventListener("appinstalled", function(){ installEvt = null; installBtn.hidden = true; done.hidden = false; done.textContent = "האפליקציה הותקנה בהצלחה."; });
+  installBtn.addEventListener("click", function(){
+    if(!installEvt) return;
+    var ev = installEvt; installEvt = null; installBtn.hidden = true; ev.prompt();
+    Promise.resolve(ev.userChoice).then(function(c){ if(c && c.outcome === "accepted"){ done.hidden = false; done.textContent = "האפליקציה הותקנה בהצלחה."; } else { installBtn.hidden = false; installEvt = ev; } }).catch(function(){});
   });
-  window.addEventListener("appinstalled", function(){
-    installEvt=null;
-    if(installBtn) installBtn.hidden=true;
-    if(done){ done.hidden=false; done.textContent="האפליקציה הותקנה בהצלחה."; }
-  });
-  if(installBtn){
-    installBtn.addEventListener("click", function(){
-      if(!installEvt) return;
-      var ev=installEvt;
-      installEvt=null;
-      installBtn.hidden=true;
-      ev.prompt();
-      Promise.resolve(ev.userChoice).then(function(choice){
-        if(choice && choice.outcome==="accepted" && done){
-          done.hidden=false;
-          done.textContent="האפליקציה הותקנה בהצלחה.";
-        }else if(choice && choice.outcome!=="accepted"){
-          installBtn.hidden=false;
-          installEvt=ev;
-        }
-      }).catch(function(){});
-    });
-  }
-  if("serviceWorker" in navigator && /^https?:$/.test(location.protocol)){
-    navigator.serviceWorker.register("sw.js").catch(function(){ return null; });
-  }
+  if("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(function(){ return null; });
 })();
 
-/* ======================= Share app link ======================= */
-(function(){
-  var SHARE = {
-    url: "https://rudiments-tracker.pages.dev/",
-    title: "מעקב רודימנטים",
-    text: "מעקב רודימנטים – תרגול יומי, מדידה שבועית והתקדמות בתופים."
-  };
-  function shareApp(){
-    var payload = { title: SHARE.title, text: SHARE.text, url: SHARE.url };
-    var p = navigator.share ? navigator.share(payload) : Promise.reject(new Error("no-share"));
-    return p.catch(function(err){
-      if(err && err.name === "AbortError") return;
-      return copyText(SHARE.url).then(function(ok){ RT.toast(ok ? "הקישור הועתק" : "ההעתקה נכשלה"); });
-    });
-  }
-  document.querySelectorAll("[data-share-app]").forEach(function(btn){
-    btn.addEventListener("click", function(){ shareApp(); });
-  });
-})();
+/* ======================= boot ======================= */
+if(RT.isPreview()){ $("previewBanner").hidden = false; $("previewNote").hidden = false; document.body.classList.add("is-preview"); }
+RT.onChange(function(what){ if((what === "studio" || what === "plan") && route === "today") renderToday(); });
+if(!location.hash) history.replaceState(null, "", "#today");
+go();
+if(RT.migratedNow) RT.toast("הנתונים מגרסה 1 הועברו ✓ (נשמר גיבוי)");
+document.addEventListener("visibilitychange", function(){ if(!document.hidden && route === "today") renderToday(); });
 
+// test / debugging hooks
+function copy(o){ return JSON.parse(JSON.stringify(o)); }
 window.__rt = {
-  state:function(){ return JSON.parse(JSON.stringify(RT.state)); },
-  plan:function(){ return JSON.parse(JSON.stringify(RT.plan)); },
-  P:function(){ return JSON.parse(JSON.stringify({phase:P.phase,idx:P.idx,paused:P.paused,restIdx:P.restIdx,done:P.done,skipped:P.skipped,results:Object.keys(P.results).reduce(function(o,k){ o[k]={bpm:P.results[k].bpm,rating:P.results[k].rating||null}; return o; },{})})); },
-  M:function(){ return {phase:M.phase,bpm:M.bpm,start:M.start,hard:M.hard,brk:M.brk,sub:M.sub,queue:M.queue,qi:M.qi}; },
-  metro:function(){ return {bpm:RT.metro.bpm,running:RT.metro.running,sub:RT.metro.sub,gap:Object.assign({},RT.metro.gap),log:RT.metro.log.slice()}; },
-  settings:function(){ return JSON.parse(JSON.stringify(RT.settings)); },
-  sync:function(){ var S=RT.sync.state(), a=RT.sync.account(); return JSON.parse(JSON.stringify({cursor:S.cursor,lastOk:S.lastOk,lastErr:S.lastErr,pending:RT.sync.pending(),counts:S.counts,received:S.received,status:RT.sync.status(),busy:RT.sync.busy(),sub:a.sub,hold:a.hold,claimed:a.claimed})); },
+  state:function(){ return copy(RT.state); },
+  plan:function(){ return copy(RT.plan); },
+  studio:function(){ return copy(S.raw()); },
+  today:function(){ return copy(S.todaySession()); },
+  P:function(){ var P = SES.state(); return copy({phase:P.phase, i:P.i, bpm:P.bpm, paused:P.paused, bars:P.bars, elapsed:P.elapsed, restHold:P.restHold, sugg:P.sugg, rec:P.rec, step:SES.step(), ladder:P.ladder, n:P.steps.length}); },
+  B:function(){ var B = BL.state(); return copy(B); },
+  metro:function(){ return {bpm:RT.metro.bpm, running:RT.metro.running, sub:RT.metro.sub, log:RT.metro.log.slice()}; },
+  settings:function(){ return copy(RT.settings); },
+  sync:function(){ var Sy = RT.sync.state(), a = RT.sync.account(); return copy({cursor:Sy.cursor, lastOk:Sy.lastOk, lastErr:Sy.lastErr, pending:RT.sync.pending(), counts:Sy.counts, received:Sy.received, status:RT.sync.status(), busy:RT.sync.busy(), sub:a.sub, hold:a.hold, claimed:a.claimed, preview:RT.isPreview()}); },
   syncFlush:function(){ return RT.sync.flush(); },
-  ui:function(){ return JSON.parse(JSON.stringify(RT.ui)); },
-  rec:function(){ return RT.recorder.state(); },
-  handGap:RT.handGap, summary:RT.buildTextSummary, wake:function(){ return RT.wake.mode; }
+  ui:function(){ return copy(RT.ui); },
+  wake:function(){ return RT.wake.mode; }
 };
 })();

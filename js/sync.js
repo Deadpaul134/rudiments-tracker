@@ -3,7 +3,11 @@
    synced hash of each record (so every mutation path is covered), stamped with the time they were noticed,
    and sent; server changes after our cursor come back and are applied. Last change wins per record, except
    that a clean max never drops (the server keeps the higher clean/hard). Entries and sessions are deleted
-   remotely only through an explicit delete (RT.sync.del). */
+   remotely only through an explicit delete (RT.sync.del).
+   Tempo Studio: the new append-only kinds (b/k/t/w, js/studio.js) ride along as their own records.
+   PREVIEW SAFETY: on any host other than the production one (rudiments-tracker.pages.dev) sync is
+   PULL-ONLY. It reads the account's data but never sends a change and never calls /api/claim, so a
+   preview build (which shares the production D1 database) cannot write practice data. */
 (function(){
 "use strict";
 var RT = window.RT;
@@ -27,6 +31,11 @@ var S = (function(){
   return s;
 })();
 var PROFILES = RT.STORE_KEY+"-profiles";
+var PROD_HOST = "rudiments-tracker.pages.dev";
+// window.__rtHostOverride exists only so tests can pretend to be the production host
+function preview(){ var h=String(window.__rtHostOverride||location.hostname||""); return h!==PROD_HOST; }
+RT.isPreview = preview;
+var STUDIO = RT.STUDIO_KINDS || [];
 var clientId="";
 var busy=false, again=false, againFull=false, timer=null, fails=0, applying=false, fns=[], appliedFns=[];
 var leaving=false;                                           // account switch in progress: the page reloads
@@ -52,6 +61,7 @@ function collect(){
   (st.customEx||[]).forEach(function(e){ if(RT.isObj(e)&&e.id) R["x:"+e.id]=e; });
   Object.keys(st.custom||{}).forEach(function(ex){ (Array.isArray(st.custom[ex])?st.custom[ex]:[]).forEach(function(c){ if(RT.isObj(c)&&c.id) R["c:"+c.id]={ex:ex, sub:c}; }); });
   R["p:routine"]=pl.routine2; R["p:weekly"]=pl.weekly;
+  if(RT.studio){ var raw=RT.studio.raw(); STUDIO.forEach(function(kd){ Object.keys(raw[kd]||{}).forEach(function(id){ if(RT.isObj(raw[kd][id])) R[kd+":"+id]=raw[kd][id]; }); }); }
   return R;
 }
 // notice local changes; returns true when something new has to be sent
@@ -65,7 +75,7 @@ function scan(){
   Object.keys(S.meta).forEach(function(k){
     if(R[k] || S.meta[k][2]) return;
     var kind=k.charAt(0);
-    if(kind==="e"||kind==="s"){ delete S.meta[k]; delete S.dirty[k]; }   // no explicit delete → never removed elsewhere
+    if(kind==="e"||kind==="s"||STUDIO.indexOf(kind)>=0){ delete S.meta[k]; delete S.dirty[k]; }   // no explicit delete → never removed elsewhere
     else { S.meta[k]=[null,now,1]; S.dirty[k]=1; ch=true; }
   });
   save();
@@ -101,6 +111,8 @@ function applyRecord(kind,id,data){
   } else if(kind==="p"){
     if(id==="routine" && Array.isArray(data) && data.length) pl.routine2=data;
     if(id==="weekly" && Array.isArray(data)) pl.weekly=data;
+  } else if(STUDIO.indexOf(kind)>=0 && RT.studio){
+    RT.studio.apply(kind,id,data);
   }
 }
 // first sync of this device: the cloud copy is adopted, but practice days and clean max are merged
@@ -136,7 +148,7 @@ function applyRemote(rows, adopt){
       else S.meta[k]=[hash(use),r.updatedAt];
       delete S.dirty[k];
     });
-    if(n){ RT.indexSubs(); RT.save(); RT.savePlan(); }
+    if(n){ RT.indexSubs(); if(RT.studio) RT.studio.persist(); RT.save(); RT.savePlan(); }
   } finally { applying=false; }
   if(n) appliedFns.forEach(function(f){ try{ f(n); }catch(e){ console.error(e); } });
   return n;
@@ -225,6 +237,11 @@ function round(since, keys, adopt){
 }
 function run(full){
   var adopt=!S.lastOk, received=0;
+  if(preview()){
+    // pull-only: one read with no changes attached (local edits stay marked, so a pull never overwrites them)
+    scan();
+    return round(full||adopt?0:S.cursor,[],adopt);
+  }
   var first = adopt ? round(0,[],true).then(function(n){ received+=n; }) : Promise.resolve();
   return first.then(function(){
     scan();
@@ -264,6 +281,7 @@ function status(){
   if(!configured()) return "none";
   if(S.hold && tokenLive()) return "hold";
   if(S.lastErr) return "err";
+  if(preview()) return busy || !S.lastOk ? "wait" : "ok";
   if(busy || Object.keys(S.dirty).length || !S.lastOk) return "wait";
   return "ok";
 }
@@ -300,9 +318,9 @@ function decodeJwtPayload(token){
 function currentProfileId(){ return hadAccount() ? "g:"+S.sub : "local"; }
 function readProfiles(){ var p=RT.readJSON(PROFILES,{}); return RT.isObj(p)?p:{}; }
 function snapshotActive(){
-  var state=null, plan=null, syncs=null;
-  try{ state=localStorage.getItem(RT.KEYS.state); plan=localStorage.getItem(RT.KEYS.plan); syncs=localStorage.getItem(KEY); }catch(e){}
-  return {state:state, plan:plan, sync:syncs};
+  var state=null, plan=null, syncs=null, studio=null;
+  try{ state=localStorage.getItem(RT.KEYS.state); plan=localStorage.getItem(RT.KEYS.plan); syncs=localStorage.getItem(KEY); studio=RT.KEYS.studio?localStorage.getItem(RT.KEYS.studio):null; }catch(e){}
+  return {state:state, plan:plan, sync:syncs, studio:studio};
 }
 function restoreSnap(snap){
   try{
@@ -310,11 +328,13 @@ function restoreSnap(snap){
       localStorage.setItem(RT.KEYS.state, JSON.stringify({__v:2, entries:{}, custom:{}, customEx:[]}));
       localStorage.removeItem(RT.KEYS.plan);
       localStorage.removeItem(KEY);
+      if(RT.KEYS.studio) localStorage.removeItem(RT.KEYS.studio);
       return;
     }
     if(snap.state!=null) localStorage.setItem(RT.KEYS.state, snap.state); else localStorage.removeItem(RT.KEYS.state);
     if(snap.plan!=null) localStorage.setItem(RT.KEYS.plan, snap.plan); else localStorage.removeItem(RT.KEYS.plan);
     if(snap.sync!=null) localStorage.setItem(KEY, snap.sync); else localStorage.removeItem(KEY);
+    if(RT.KEYS.studio){ if(snap.studio!=null) localStorage.setItem(RT.KEYS.studio, snap.studio); else localStorage.removeItem(RT.KEYS.studio); }
   }catch(e){}
 }
 function signIn(idToken){
@@ -384,6 +404,7 @@ function signOut(){
 }
 function claim(code){
   code=String(code||"").trim();
+  if(preview()) return Promise.reject(new Error("בתצוגה המקדימה אי אפשר לשייך היסטוריה"));
   if(!tokenLive()) return Promise.reject(new Error("צריך להיכנס עם Google"));
   if(!code) return Promise.reject(new Error("הזן את קוד הגישה"));
   if(!apiUrl("claim")) return Promise.reject(new Error("חסרה כתובת שרת"));
@@ -458,7 +479,7 @@ RT.sync = {
   silent:null,                                              // set by app.js: quiet Google re-sign-in
   signIn:signIn, signOut:signOut, claim:claim, skipClaim:skipClaim
 };
-RT.onChange(function(){ if(applying) return; if(scan() && configured()) schedule(1500); });
+RT.onChange(function(){ if(applying) return; if(scan() && configured() && !preview()) schedule(1500); });
 window.addEventListener("online",function(){ fails=0; if(configured()) sync(false); });
 document.addEventListener("visibilitychange",function(){ if(!document.hidden && configured() && !busy) sync(false); });
 loadConfig();

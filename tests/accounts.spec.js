@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { K, seed, open, rt } = require('./helpers');
+const { K, seed, open, rt, prodHost } = require('./helpers');
 const { createD1, routeToFunction, loadFunction } = require('./d1-fake');
 const { createIssuer, payload, installGoogleFetch, loadGoogle } = require('./google-token');
 
@@ -43,6 +43,7 @@ test('a friend who signs in gets an empty history; claiming keeps Paul\'s rows a
   const env = { DB: createD1(), SYNC_CODE: CODE, GOOGLE_CLIENT_ID: CLIENT };
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
+  await prodHost(page); // pushes and claims happen only on the production host
   await page.route('https://accounts.google.com/**', (route) => route.abort());
   await seed(page, st({ drag: [{ date: '2026-10-16T13:34:42.760Z', clean: 90, hard: 100, broke: [], notes: '' }] }));
   await routeToFunction(page, SERVER, env);

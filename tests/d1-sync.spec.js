@@ -1,6 +1,6 @@
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { K, DATA_FILE, seed, open, rt } = require('./helpers');
+const { K, DATA_FILE, seed, open, rt, prodHost } = require('./helpers');
 const { createD1, loadFunction, routeToFunction } = require('./d1-fake');
 
 const SERVER = 'https://sync.test';
@@ -16,6 +16,7 @@ async function device(browser, env, items, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   const calls = [];
+  if (!opts.preview) await prodHost(page);
   await seed(page, items || {});
   await routeToFunction(page, SERVER, env, async (req) => { calls.push(req.method()); return opts.hook ? opts.hook(req) : undefined; });
   return { ctx, page, calls };
@@ -76,6 +77,27 @@ test.describe('server function (real code, in-memory D1)', () => {
     // bad input is rejected
     expect((await call(env, 'Post', { since: 0, changes: [{ kind: 'zz', id: 'x', data: 1, updatedAt: 1 }] })).status).toBe(400);
     expect((await call(env, 'Options')).status).toBe(204);
+  });
+
+  test('Tempo Studio kinds are accepted and append-only: a delete from an older app version is ignored', async () => {
+    const env = { DB: createD1(), SYNC_CODE: CODE };
+    const now = Date.now();
+    const changes = ['b', 'k', 't', 'w'].map((kind, i) => ({ kind, id: kind + '|1', data: { n: i }, updatedAt: now }));
+    let r = await call(env, 'Post', { since: 0, changes });
+    expect(r.status).toBe(200);
+    expect(rows(env)).toHaveLength(4);
+    // older clients turn unknown kinds into delete markers – the server must keep the records
+    r = await call(env, 'Post', { since: 0, changes: ['b', 'k', 't', 'w'].map((kind) => ({ kind, id: kind + '|1', deleted: true, updatedAt: now + 1000 })) });
+    expect(r.status).toBe(200);
+    expect(rows(env, 'deleted=1')).toHaveLength(0);
+    expect(rows(env).map((x) => x.data.n)).toEqual([0, 1, 2, 3]);
+    // a delete for a record the server never had writes nothing either
+    await call(env, 'Post', { since: 0, changes: [{ kind: 'k', id: 'never', deleted: true, updatedAt: now }] });
+    expect(rows(env)).toHaveLength(4);
+    // old kinds still delete as before
+    await call(env, 'Post', { since: 0, changes: [{ kind: 'e', id: 'drag|A', data: { date: 'A', clean: 90 }, updatedAt: now }] });
+    await call(env, 'Post', { since: 0, changes: [{ kind: 'e', id: 'drag|A', deleted: true, updatedAt: now + 1 }] });
+    expect(rows(env, "kind='e'")[0].deleted).toBe(1);
   });
 });
 
@@ -156,15 +178,11 @@ test.describe('two-way sync in the app', () => {
     const env = { DB: createD1(), SYNC_CODE: CODE };
     const A = await device(browser, env, {});
     await connect(A.page); await waitSynced(A.page);
-    // after a record: manual clean-max log from the library
+    // after a record: a Tempo Studio baseline saved on this device goes up on its own
     const before = A.calls.length;
-    await A.page.goto(A.page.url().replace(/#.*$/, '#library'));
-    await A.page.click('.ex[data-ex="flam"] .ex-head');
-    await A.page.click('.sub[data-sub="flamL"] [data-act="log"]');
-    await A.page.fill('#fLogBpm', '125');
-    await A.page.getByRole('button', { name: 'מקסימום נקי (מדידה)' }).click();
-    await expect.poll(() => rows(env, "kind='e'").length, { timeout: 10000 }).toBe(1);
-    expect(rows(env, "kind='e'")[0].data).toMatchObject({ clean: 125 });
+    await rt(A.page, () => window.RT.studio.put('b', 'flam|2026-12-01T10:00:00.000Z', { rud: 'flam', subdiv: 'שש-עשריות', bpm: 125, date: '2026-12-01T10:00:00.000Z', src: 'test' }));
+    await expect.poll(() => rows(env, "kind='b'").length, { timeout: 10000 }).toBe(1);
+    expect(rows(env, "kind='b'")[0].data).toMatchObject({ bpm: 125 });
     expect(A.calls.length).toBeGreaterThan(before);
     // on load: another device's change arrives just by reloading
     await fn_post(env, { kind: 'e', id: 'drag|2026-10-25T08:00:00.000Z', data: { date: '2026-10-25T08:00:00.000Z', clean: 99, hard: 105, broke: [], notes: '' } });
@@ -181,21 +199,26 @@ test.describe('two-way sync in the app', () => {
     await A.ctx.close();
   });
 
-  test('a rated routine step is synced as working tempo and does not touch clean max', async ({ browser }) => {
+  test('Tempo Studio records reach the other device; old entries are untouched', async ({ browser }) => {
     const env = { DB: createD1(), SYNC_CODE: CODE };
-    const A = await device(browser, env, st({ single8: [{ date: '2026-10-16T10:00:00.000Z', clean: 225, hard: 240, broke: [], notes: '' }] }));
+    const old = { single8: [{ date: '2026-10-16T10:00:00.000Z', clean: 225, hard: 240, broke: [], notes: '' }] };
+    const A = await device(browser, env, st(old));
+    const B = await device(browser, env, {});
     await connect(A.page); await waitSynced(A.page);
-    await A.page.locator('#routineEditor [data-i="0"] [data-k="min"]').fill('0.25');
-    await A.page.locator('#routineEditor [data-i="0"] [data-k="min"]').press('Enter');
-    await A.page.locator('#routineEditor [data-i="0"] [data-k="title"]').click();
-    await A.page.goto(A.page.url().replace(/#.*$/, '#practice'));
-    await A.page.click('#pPlay');
-    await expect(A.page.locator('#restPanel')).toBeVisible({ timeout: 25000 });
-    await A.page.click('#restPanel [data-rate="clean"]');
-    await expect.poll(() => rows(env, "kind='e' AND id LIKE 'single8|%'").filter((r) => r.data.kind === 'work' && r.data.rating === 'clean').length, { timeout: 10000 }).toBe(1);
-    const max = rows(env, "kind='e' AND id LIKE 'single8|%'").find((r) => r.data.kind !== 'work');
-    expect(max.data.clean).toBe(225);
-    await A.ctx.close();
+    await rt(A.page, () => {
+      const S = window.RT.studio;
+      S.put('b', 'single|2026-12-01T10:00:00.000Z', { rud: 'single', subdiv: 'שש-עשריות', bpm: 90, date: '2026-12-01T10:00:00.000Z', src: 'test' });
+      S.put('k', 'x1|2.0', { rud: 'single', subdiv: 'שש-עשריות', bpm: 70, date: '2026-12-02T10:00:00.000Z', block: 'rudiments', rating: 'clean', why: [], reps: 2 });
+      S.put('t', 'single|2026-12-02T10:10:00.000Z', { rud: 'single', subdiv: 'שש-עשריות', from: 70, to: 78, date: '2026-12-02T10:10:00.000Z', kind: 'raise', basedOn: 'x1|2.0' });
+      S.put('w', 'x1', { date: '2026-12-02', day: 0, rot: 0, stage: 1, done: true, minutes: 30 });
+    });
+    await expect.poll(() => rows(env, "kind IN ('b','k','t','w')").length, { timeout: 10000 }).toBe(4);
+    await connect(B.page); await waitSynced(B.page);
+    const got = await rt(B.page, () => ({ b: window.RT.studio.list('b').length, k: window.RT.studio.list('k').length, t: window.RT.studio.list('t').length, w: window.RT.studio.list('w').length, next: window.RT.studio.workTempo('single') }));
+    expect(got).toEqual({ b: 1, k: 1, t: 1, w: 1, next: 78 });
+    expect(rows(env, "kind='e'")[0].data.clean).toBe(225);
+    expect(await entries(A.page, 'single8')).toEqual(old.single8);
+    await A.ctx.close(); await B.ctx.close();
   });
 
   test('offline: changes stay on the device and go up when the connection returns', async ({ browser }) => {
@@ -240,11 +263,11 @@ test.describe('two-way sync in the app', () => {
     await A.ctx.close();
   });
 
-  test('export button in the sync card downloads the full data file', async ({ browser }) => {
+  test('export button in settings downloads the full data file', async ({ browser }) => {
     const env = { DB: createD1(), SYNC_CODE: CODE };
     const A = await device(browser, env, st({ drag: [{ date: '2026-10-16T13:34:42.760Z', clean: 90, hard: 100, broke: [], notes: '' }] }));
     await open(A.page, 'settings');
-    const [dl] = await Promise.all([A.page.waitForEvent('download'), A.page.click('#syncExport')]);
+    const [dl] = await Promise.all([A.page.waitForEvent('download'), A.page.click('#exportBtn')]);
     expect(dl.suggestedFilename()).toMatch(/^rudiments-\d{4}-\d{2}-\d{2}\.json$/);
     const j = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
     expect(j.app).toBe('rimon-rudiments');

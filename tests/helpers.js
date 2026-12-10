@@ -15,11 +15,16 @@ async function seed(page, items) {
   }, items);
 }
 
-async function open(page, hash = 'home') {
+/** Pretend to be the production host so sync pushes (every other host is pull-only preview mode). */
+async function prodHost(page) {
+  await page.addInitScript(() => { window.__rtHostOverride = 'rudiments-tracker.pages.dev'; });
+}
+
+async function open(page, hash = 'today') {
   await page.goto(APP_URL + '#' + hash);
   await page.waitForFunction(() => !!window.__rt);
 }
 
 const rt = (page, expr, arg) => page.evaluate(expr, arg);
 
-module.exports = { APP_URL, DATA_FILE, K, seed, open, rt };
+module.exports = { APP_URL, DATA_FILE, K, seed, open, rt, prodHost };

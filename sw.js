@@ -1,7 +1,7 @@
 /* Rudiments Tracker service worker: versioned app-shell cache for offline;
    network-first HTML. Never cache or intercept /api/*, Google auth, or non-GET. */
 "use strict";
-var VERSION = "rt-v3";
+var VERSION = "rt-v4-studio";
 var APP = "rt-app-" + VERSION;
 var FILES = [
   "./",
@@ -9,10 +9,11 @@ var FILES = [
   "manifest.webmanifest",
   "css/app.css",
   "js/data.js",
+  "js/plan.js",
+  "js/studio.js",
   "js/audio.js",
   "js/sync.js",
-  "js/practice.js",
-  "js/recorder.js",
+  "js/session.js",
   "js/app.js",
   "assets/icons/logo.svg",
   "assets/icons/icon-192.png",

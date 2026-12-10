@@ -23,7 +23,9 @@ import { counts, maxSeq, applyChanges, pullRows, readClaim, hasTable, upsertUser
 
 export { mergeRecord } from '../../lib/server/merge.js';
 
-const KINDS = new Set(['e', 's', 'd', 'x', 'c', 'p']); // entry, session, day, custom exercise, custom sub, plan doc
+// entry, session, day, custom exercise, custom sub, plan doc;
+// then the Tempo Studio kinds (additive, append-only): baseline, block result, approved tempo change, workout.
+const KINDS = new Set(['e', 's', 'd', 'x', 'c', 'p', 'b', 'k', 't', 'w']);
 const MAX_CHANGES = 1000;
 const MAX_DATA = 64 * 1024;
 const MAX_BODY = 4 * 1024 * 1024;
