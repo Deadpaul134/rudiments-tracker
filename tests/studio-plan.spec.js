@@ -12,59 +12,71 @@ const BASES = { ...base('single', 90), ...base('double', 80), ...base('para', 85
 const day = (n) => new Date(Date.parse(START) + n * 864e5).getTime();
 
 test.describe('plan derivation', () => {
-  test('before any baseline: stage 1, day 1, six blocks that add up to 30 minutes, Today offers the baseline test', async ({ page }) => {
+  test('before any baseline: stage 1, warm-up 4 + technique 3 + rudiment blocks + cool-down 3 = 30 minutes, Today offers the baseline test', async ({ page }) => {
     await page.clock.install({ time: new Date('2026-12-10T10:00:00') });
     await seed(page, {});
     await open(page);
     const s = await rt(page, () => {
       const S = window.RT.studio, x = S.todaySession();
-      return { has: S.hasBaseline(), stage: x.stage.n, day: x.rot.day, minutes: x.minutes,
-        blocks: x.blocks.map((b) => ({ id: b.id, min: b.min, sec: b.parts.reduce((a, p) => a + p.sec, 0), parts: b.parts.map((p) => p.rud) })) };
+      return { has: S.hasBaseline(), stage: x.stage.n, day: x.rot.day, minutes: x.minutes, mode: x.mode,
+        blocks: x.blocks.map((b) => ({ id: b.id, min: b.min, sec: b.parts.reduce((a, p) => a + p.sec, 0), rud: b.parts[0].rud })) };
     });
     expect(s.has).toBe(false);
     expect(s.stage).toBe(1);
     expect(s.day).toBe(1);
     expect(s.minutes).toBe(30);
-    expect(s.blocks.map((b) => b.id)).toEqual(['warmup', 'technique', 'rudiments', 'ladder', 'apply', 'cooldown']);
+    expect(s.mode).toBe('hybrid');
+    expect(s.blocks[0]).toMatchObject({ id: 'warmup', min: 4 });
+    expect(s.blocks[1]).toMatchObject({ id: 'technique', min: 3 });
+    expect(s.blocks[s.blocks.length - 1]).toMatchObject({ id: 'cooldown', min: 3 });
+    expect(s.blocks.slice(2, -1).every((b) => b.id === 'rudiment' && b.min >= 3)).toBe(true);
+    expect(s.blocks.map((b) => b.id)).not.toContain('ladder');
+    expect(s.blocks.map((b) => b.id)).not.toContain('apply');
     expect(s.blocks.reduce((a, b) => a + b.min, 0)).toBe(30);
     for (const b of s.blocks) expect(b.sec).toBe(b.min * 60);
-    expect(s.blocks[2].parts).toEqual(['single', 'para']);
     await expect(page.locator('#tStartT')).toHaveText('התחל מבחן בסיס');
     await expect(page.locator('#tAlt')).toBeVisible();
-    await expect(page.locator('#tBlocks .blk')).toHaveCount(6);
+    await expect(page.locator('#tBlocks .blk')).toHaveCount(s.blocks.length);
   });
 
-  test('tempos come from the baseline: clean max − 20, half for the warm-up, parent − 10 for new rudiments', async ({ page }) => {
+  test('tempos come from the baseline: clean max − 20, half for the warm-up, parent − 10 for new rudiments; blocks by need', async ({ page }) => {
     await page.clock.install({ time: new Date('2026-12-10T10:00:00') });
     await seed(page, studio({ b: BASES }));
     await open(page);
     const r = await rt(page, () => {
       const S = window.RT.studio, x = S.todaySession();
-      const parts = {}; x.blocks.forEach((b) => { parts[b.id] = b.parts.map((p) => [p.rud, p.bpm, p.subdiv]); });
-      return { parts, work: ['single', 'double', 'para', 'flam', 'buzz', 'drag', 'single7', 'r5'].map((id) => S.workTempo(id)) };
+      return { blocks: x.blocks.map((b) => [b.id, b.parts[0].rud, b.parts[0].bpm, b.parts[0].subdiv, b.min]),
+        work: ['single', 'double', 'para', 'flam', 'buzz', 'drag', 'single7', 'r5'].map((id) => S.workTempo(id)) };
     });
     // single 90 → 70, double 80 → 60, para 85 → 65, flam 70 → 50, buzz ← double 60 − 10, drag ← flam 50 − 10 (min 50),
     // single7 ← single 70 − 10, r5 ← double 60 − 10
     expect(r.work).toEqual([70, 60, 65, 50, 50, 50, 60, 50]);
-    expect(r.parts.warmup).toEqual([['single', 45, S16]]);
-    expect(r.parts.technique[0].slice(1)).toEqual([70, S8]);
-    expect(r.parts.rudiments).toEqual([['single', 70, S16], ['para', 65, S16]]);
-    expect(r.parts.ladder).toEqual([['single', 70, S16]]);
-    expect(r.parts.apply).toEqual([['single', 60, S16]]);
-    expect(r.parts.cooldown[0].slice(1)).toEqual([60, S8]);
+    // leader single 90: weak 70 is the weakest (30 × 1.5 = 45) + hand gap 20 (+10) = 55, double 20, para 15, flam 15 (eighths)
+    // pool 20: para and flam get the minimum 3, weak 10, double 4
+    expect(r.blocks).toEqual([
+      ['warmup', 'single', 45, S16, 4],
+      ['technique', null, 70, S8, 3],
+      ['rudiment', 'weak', 50, S16, 10],
+      ['rudiment', 'double', 60, S16, 4],
+      ['rudiment', 'para', 65, S16, 3],
+      ['rudiment', 'flam', 50, S8, 3],
+      ['cooldown', 'single', 60, S8, 3],
+    ]);
     await expect(page.locator('#tStartT')).toHaveText('התחל אימון');
     await expect(page.locator('#tHeroN')).toHaveText('30');
   });
 
-  test('stage follows months since the first baseline (3 months each), capped at stage 4', async ({ page }) => {
+  test('stage no longer follows the calendar: still stage 1 after a year; an approved advance ("g") moves it', async ({ page }) => {
     await seed(page, studio({ b: BASES }));
     await open(page);
     const s = await rt(page, (ds) => ds.map((d) => [window.RT.studio.stage(d).n, window.RT.studio.planMonth(d)]),
-      [day(10), day(60), day(95), day(200), day(300), day(400)]);
-    expect(s).toEqual([[1, 1], [1, 2], [2, 4], [3, 7], [4, 10], [4, 12]]);
+      [day(10), day(95), day(400)]);
+    expect(s).toEqual([[1, 1], [1, 4], [1, 12]]);
+    const n = await rt(page, () => { window.RT.studio.put('g', 'g1', { kind: 'advance', from: 1, to: 2, date: '2026-12-30T10:00:00.000Z' }); return window.RT.studio.stage().n; });
+    expect(n).toBe(2);
   });
 
-  test('rotation advances only with completed sessions and wraps after 5; day 5 is chain + a weekly check rudiment', async ({ page }) => {
+  test('rotation advances only with completed sessions and wraps after 5; the technique text rotates with it', async ({ page }) => {
     await seed(page, studio({ b: BASES }));
     await open(page);
     const days = await rt(page, () => {
@@ -75,14 +87,13 @@ test.describe('plan derivation', () => {
       return out;
     });
     expect(days).toEqual([1, 1, 2, 3, 4, 5, 1]);
-    const d5 = await rt(page, (now) => {
-      const S = window.RT.studio;
-      S.raw().w = {}; for (let i = 0; i < 4; i++) S.put('w', 'v' + i, { date: `2026-12-0${2 + i}T10:00:00.000Z`, done: true });
-      const a = S.todaySession(now).blocks[2].parts, b = S.todaySession(now + 7 * 864e5).blocks[2].parts;
-      return [a.map((p) => [p.rud, p.bpm, !!p.check]), b.map((p) => [p.rud, p.bpm, !!p.check])];
-    }, day(3));
-    expect(d5[0]).toEqual([['chain', 55, false], ['single', 90, true]]); // check plays at clean max
-    expect(d5[1]).toEqual([['chain', 55, false], ['double', 80, true]]);
+    const tech = await rt(page, () => {
+      const S = window.RT.studio, out = [];
+      S.raw().w = {};
+      for (let i = 0; i < 3; i++) { out.push(S.todaySession().blocks[1].parts[0].label); S.put('w', 'v' + i, { date: `2026-12-0${2 + i}T10:00:00.000Z`, done: true }); }
+      return out;
+    });
+    expect(tech).toEqual(['חצי מכה ומכה מלאה', 'ריבאונד: מכה מלאה וטאפ', 'גובה תו החן: נמוך ושקט']);
   });
 
   test('week count: Sunday to Saturday, completed sessions plus legacy practice days', async ({ page }) => {
@@ -155,7 +166,7 @@ test.describe('raise rule (suggest only, Paul approves)', () => {
       const after1 = S.workTempo('single');
       S.approve(s, rec);
       return { before, after1, after2: S.workTempo('single'), approved: S.approvedFor(rec), t: S.list('t'),
-        next: S.todaySession().blocks[2].parts[0].bpm, stay: S.approve({ kind: 'stay' }, rec) };
+        next: S.workTempo('single'), stay: S.approve({ kind: 'stay' }, rec) };
     });
     expect(r.before).toBe(70);
     expect(r.after1).toBe(70);
