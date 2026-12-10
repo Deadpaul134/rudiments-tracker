@@ -278,5 +278,19 @@
 <script src="js/sync.js"></script>
 <script src="js/session.js"></script>
 <script src="js/app.js"></script>
+<script>
+/* Boot check. The scripts above are classic and run in order, so a module missing here means its file never ran: a
+   request dropped on the way, or a half-updated shell. The app must not run half-built (that is how the demo once
+   fell back to an empty Today), so reload once; a second miss shows a short note instead of a broken screen. */
+(function(){
+  var R = window.RT || {}, K = "rt-boot-retry", n = 0;
+  var ok = !!(R.PLAN && R.tempoCore && R.studio && R.metro && R.sync && R.session && R.baseline && R.go && window.__rt && (!R.demo || R.demoJump));
+  try{ if(ok){ sessionStorage.removeItem(K); return; } n = +sessionStorage.getItem(K) || 0; sessionStorage.setItem(K, String(n + 1)); }catch(e){ n = 1; }
+  if(n < 1){ location.reload(); return; }
+  var d = document.createElement("div"); d.className = "boot-err"; d.setAttribute("role", "alert");
+  d.textContent = "האפליקציה לא נטענה עד הסוף. בדקו את החיבור ורעננו את הדף.";
+  document.body.insertBefore(d, document.body.firstChild);
+})();
+</script>
 </body>
 </html>

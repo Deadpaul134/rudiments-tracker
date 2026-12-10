@@ -328,6 +328,9 @@ body.is-demo .pv-banner#demoBanner{border-style:dashed}
 .install{margin-top:12px}
 #googleBtn{min-height:44px;margin-bottom:8px}
 
+/* ---------- boot check (index.html): shown only when a script failed to load twice ---------- */
+.boot-err{position:fixed;inset-inline:16px;top:16px;z-index:70;padding:16px;border-radius:var(--r);background:var(--deep);color:var(--cream);font-weight:700;text-align:center}
+
 /* ---------- dialog + toast ---------- */
 .modal{position:fixed;inset:0;z-index:50;background:rgba(11,63,49,.55);display:grid;place-items:center;padding:16px}
 .modal-box{background:var(--cream);color:var(--deep);border-radius:var(--r);padding:24px;width:min(520px,100%);display:flex;flex-direction:column;gap:16px;max-height:90dvh;overflow:auto}
