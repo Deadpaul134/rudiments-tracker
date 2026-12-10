@@ -24,17 +24,43 @@ import { counts, maxSeq, applyChanges, pullRows, readClaim, hasTable, upsertUser
 export { mergeRecord } from '../../lib/server/merge.js';
 
 // entry, session, day, custom exercise, custom sub, plan doc;
-// then the Tempo Studio kinds (additive, append-only): baseline, block result, approved tempo change, workout.
-const KINDS = new Set(['e', 's', 'd', 'x', 'c', 'p', 'b', 'k', 't', 'w']);
+// then the Tempo Studio kinds (additive, append-only): baseline, block result, tempo change, workout;
+// then the adaptive-plan kinds (additive, append-only, js/studio.js): run, hand max, undo, skipped block,
+// block done, stage. Same table, same columns: no D1 migration. Older apps ignore kinds they don't know.
+const KINDS = new Set(['e', 's', 'd', 'x', 'c', 'p', 'b', 'k', 't', 'w', 'r', 'h', 'u', 'y', 'a', 'g']);
 const MAX_CHANGES = 1000;
 const MAX_DATA = 64 * 1024;
 const MAX_BODY = 4 * 1024 * 1024;
 
 const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 
+// Shape checks for the adaptive kinds (the older kinds keep their original, lenient rule).
+const str = (v, max = 200) => typeof v === 'string' && v.length <= max;
+const optStr = (v, max = 200) => v === undefined || v === null || str(v, max);
+const bpm = (v) => Number.isFinite(v) && v >= 10 && v <= 400;
+const secs = (v) => Number.isFinite(v) && v >= 0 && v <= 4 * 3600;
+const date = (v) => str(v, 40) && !Number.isNaN(Date.parse(v));
+const strList = (v) => Array.isArray(v) && v.length <= 10 && v.every((x) => str(x, 40));
+const SHAPES = {
+  r: (d) => str(d.rud, 40) && d.rud && bpm(d.bpm) && Number.isInteger(d.bars) && d.bars >= 1 && d.bars <= 256 &&
+    ['clean', 'ok', 'broke'].includes(d.rating) && typeof d.clean === 'boolean' && strList(d.why) && date(d.date) && optStr(d.session) && optStr(d.block, 40),
+  h: (d) => str(d.rud, 40) && d.rud && (d.hand === 'R' || d.hand === 'L') && bpm(d.bpm) && date(d.date),
+  u: (d) => str(d.rud, 40) && d.rud && str(d.targetId) && d.targetId && bpm(d.revertsTo) && date(d.date),
+  y: (d) => str(d.block, 40) && d.block && optStr(d.key, 80) && optStr(d.rud, 40) && secs(d.plannedSec) && secs(d.remainingSec) &&
+    optStr(d.movedTo, 80) && date(d.date) && optStr(d.session) && optStr(d.day, 10),
+  a: (d) => str(d.block, 40) && d.block && optStr(d.key, 80) && optStr(d.rud, 40) && secs(d.plannedSec) && secs(d.actualSec) &&
+    (d.manual === undefined || typeof d.manual === 'boolean') && date(d.date) && optStr(d.session) && optStr(d.day, 10),
+  g: (d) => date(d.date) && ((d.kind === 'advance' && Number.isInteger(d.from) && Number.isInteger(d.to) && d.from >= 1 && d.to === d.from + 1 && d.to <= 4) ||
+    (d.kind === 'defer' && Number.isInteger(d.stage) && d.stage >= 1 && d.stage <= 4 && date(d.until))),
+};
+export function validData(kind, data) {
+  const check = SHAPES[kind];
+  return !check || (isObj(data) && check(data));
+}
+
 function validChange(c) {
   return isObj(c) && KINDS.has(c.kind) && typeof c.id === 'string' && c.id.length > 0 && c.id.length <= 200 &&
-    Number.isFinite(+c.updatedAt) && (c.deleted ? true : c.data !== undefined && c.data !== null);
+    Number.isFinite(+c.updatedAt) && (c.deleted ? true : c.data !== undefined && c.data !== null && validData(c.kind, c.data));
 }
 
 async function status(db, sub, extra) {
