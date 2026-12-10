@@ -115,7 +115,7 @@ test.describe('/api/mentor: data', () => {
     const text = await res.text();
     const j = JSON.parse(text);
     expect(Object.keys(j)).toEqual(['schemaVersion', 'generatedAt', 'timeZone', 'account', 'window', 'plan', 'weeklyGoal',
-      'baselineTests', 'rudiments', 'tempoHistory', 'recentSessions', 'practiceDays']);
+      'baselineTests', 'rudiments', 'tempoHistory', 'recentSessions', 'practiceDays', 'adaptive']);
     expect(j.schemaVersion).toBe(1);
     expect(j.timeZone).toBe('Asia/Jerusalem');
     expect(j.account.name).toBe('Paul (fixture)');
@@ -127,7 +127,8 @@ test.describe('/api/mentor: data', () => {
     const bpms = [];
     JSON.parse(text, (k, v) => { if (['bpm', 'from', 'to', 'hard'].includes(k) && typeof v === 'number') bpms.push(v); return v; });
     for (const b of [222, 223, 333]) expect(bpms).not.toContain(b);
-    expect(j.account.recordCounts).toEqual({ baselines: 4, blockResults: 7, tempoChanges: 1, workouts: 3,
+    expect(j.account.recordCounts).toEqual({ baselines: 4, blockResults: 7, tempoChanges: 2, workouts: 3,
+      runs: 2, handMax: 2, undos: 1, skips: 1, blockCompletions: 2, stageRecords: 0,
       legacyEntries: 4, legacySessions: 1, legacyPracticeDays: 2 });
     // the friend's own view is the friend's data only (same DB, other MENTOR_USER_ID)
     const other = JSON.parse(await (await call({ ...env, MENTOR_USER_ID: FRIEND })).text());
@@ -157,7 +158,7 @@ test.describe('/api/mentor: data', () => {
     expect(R.single.nextSuggestedTempo).toEqual({ bpm: 74, basis: 'approved-change' });
     expect(R.single.lastSuggestion).toMatchObject({ kind: 'raise', from: 74, to: 78, approved: false });
     expect(R.single.legacyLatestClean).toMatchObject({ bpm: 120, legacySub: 'single8' });
-    expect(R.double.nextSuggestedTempo).toEqual({ bpm: 50, basis: 'clean-max' });
+    expect(R.double.nextSuggestedTempo).toEqual({ bpm: 50, basis: 'undo' });   // auto 50 → 54, then undone
     expect(R.double.lastSuggestion).toMatchObject({ kind: 'down', from: 50, to: 45 });
     expect(R.para.lastSuggestion).toMatchObject({ kind: 'stay' });
     expect(R.flam).toMatchObject({ inTodaysSession: true, lastSuggestion: null, nextSuggestedTempo: { bpm: 60, basis: 'clean-max' } });
@@ -282,11 +283,40 @@ test.describe('/api/mentor: data', () => {
   });
 });
 
+test.describe('/api/mentor: adaptive plan', () => {
+  test('exposes the adaptive session, streaks, hand max, auto changes + undos, skips, block completions, stage criteria', async () => {
+    const { env } = makeEnv();
+    const j = await body(await call(env));
+    const A = j.adaptive;
+    expect(A.mode).toBe('hybrid');
+    const s = A.todaysSession;
+    expect(s.minutes).toBe(30);
+    expect(s.blocks.reduce((a, b) => a + b.minutes, 0)).toBe(30);
+    expect(s.blocks[0]).toMatchObject({ key: 'warmup', minutes: 4, bpm: 45 });
+    expect(s.blocks[1]).toMatchObject({ key: 'technique', minutes: 3 });
+    expect(s.blocks[s.blocks.length - 1]).toMatchObject({ key: 'cooldown', minutes: 3 });
+    for (const b of s.blocks) expect(typeof b.why).toBe('string');
+    expect(s.blocks.filter((b) => b.kind === 'rudiment').every((b) => b.minutes >= 3 && b.why.length > 0)).toBe(true);
+    expect(A.tempoChanges.find((c) => c.auto)).toMatchObject({ rudiment: 'double', from: 50, to: 54, auto: true, reason: 'clean-twice', undone: true });
+    expect(A.tempoChanges.find((c) => !c.auto)).toMatchObject({ rudiment: 'single', approved: true, undone: false });
+    expect(A.undos).toEqual([expect.objectContaining({ rudiment: 'double', revertsTo: 50 })]);
+    expect(A.cleanRunStreaks.double).toEqual({ runs: 0, bpm: null });         // the undo started a new count
+    expect(A.runs).toHaveLength(2);
+    expect(A.handMax).toMatchObject({ R: { bpm: 92 }, L: { bpm: 84 }, gap: 8, gapSource: 'hands' });
+    expect(A.skips).toEqual([expect.objectContaining({ key: 'technique', remainingSec: 120, movedTo: 'rudiment:double' })]);
+    expect(A.blockCompletions.map((x) => [x.key, x.manual])).toEqual([['warmup', false], ['cooldown', true]]);
+    expect(A.stageAdvance).toMatchObject({ stage: 1, allMet: false, suggestNow: false });
+    expect(A.stageAdvance.criteria.rudiments.map((r) => r.rudiment)).toEqual(['single', 'double', 'para']);
+    expect(A.stageAdvance.criteria.hands).toMatchObject({ gap: 8, max: 5, met: false });
+    expect(A.stageAdvance.criteria.timeInStage).toMatchObject({ minDays: 21, met: true });
+  });
+});
+
 test.describe('/api/mentor: same rules as the app', () => {
   test('clean max, next tempo, stage and rotation match RT.studio for the same records', async ({ page }) => {
     const { env, fx } = makeEnv();
     const j = await body(await call(env));
-    const studio = { __v: 1, b: {}, k: {}, t: {}, w: {} };
+    const studio = { __v: 1, b: {}, k: {}, t: {}, w: {}, r: {}, h: {}, u: {}, y: {}, a: {}, g: {} };
     for (const r of fx.userRecords) if (r.user_sub === PAUL && !r.deleted && studio[r.kind]) studio[r.kind][r.id] = r.data;
     await seed(page, { [K + '-studio']: studio });
     await open(page, 'today');
