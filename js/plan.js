@@ -4,7 +4,8 @@
    Subdivisions use the same strings as the legacy `subdiv` field: "שמיניות" / "שש-עשריות". */
 (function(){
 "use strict";
-var RT = window.RT = window.RT || {};
+// browser: window.RT.PLAN; Pages Functions (functions/api/mentor.js) import the same data via module.exports
+var RT = typeof window !== "undefined" ? (window.RT = window.RT || {}) : {};
 var S8 = "שמיניות", S16 = "שש-עשריות";
 
 /* Plan rudiments. `stick` follows the library notation (R/L main, r/l grace, > accent, z buzz).
@@ -153,4 +154,5 @@ var GOAL = {name:"Caravan", quarter:142, note:"יעד ארוך: Caravan, רבע 
 RT.PLAN = {S8:S8, S16:S16, RUDIMENTS:RUDIMENTS, RUD:RUD, TIERS:TIERS, BLOCKS:BLOCKS, LADDER:LADDER, ROTATION:ROTATION,
   CHECK_ORDER:CHECK_ORDER, STAGES:STAGES, BASELINE:BASELINE, RAISE:RAISE, REASONS:REASONS, FORECAST:FORECAST, GOAL:GOAL,
   SESSION_MIN: BLOCKS.reduce(function(a,b){ return a+b.min; },0), WEEK_GOAL:5};
+if(typeof module === "object" && module && module.exports) module.exports = RT.PLAN;
 })();

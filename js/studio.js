@@ -27,78 +27,34 @@ RT.now = RT.now || function(){ return Date.now(); };
 
 function save(){ RT.writeJSON(KEY, st); RT.changed("studio"); }
 function put(kind, id, data){ st[kind][id] = data; save(); return data; }
-function list(kind){
-  var o = st[kind] || {};
-  return Object.keys(o).map(function(id){ var d = o[id]; return RT.isObj(d) ? Object.assign({_id:id}, d) : null; })
-    .filter(Boolean).sort(function(a,b){ return String(a.date) < String(b.date) ? -1 : String(a.date) > String(b.date) ? 1 : 0; });
-}
 function uid(p){ return p + RT.now().toString(36) + Math.random().toString(36).slice(2,6); }
 function iso(){ return new Date(RT.now()).toISOString(); }
 function dayKey(d){ return RT.ymd(d ? new Date(d) : new Date(RT.now())); }
 
-/* ---------- plan position ---------- */
-function baselines(rud){ return list("b").filter(function(x){ return !rud || x.rud === rud; }); }
-function planStart(){ var b = baselines(); return b.length ? b[0].date : null; }
-function monthsSince(date, now){ return (now - new Date(date).getTime()) / (30.44 * 864e5); }
-function stage(now){
-  now = now == null ? RT.now() : now;
-  var s = planStart(); if(!s) return PLAN.STAGES[0];
-  return PLAN.STAGES[Math.min(3, Math.max(0, Math.floor(monthsSince(s, now) / 3)))];
-}
-function planMonth(now){
-  now = now == null ? RT.now() : now;
-  var s = planStart(); if(!s) return 1;
-  return Math.min(12, Math.max(1, Math.floor(monthsSince(s, now)) + 1));
-}
-function doneWorkouts(){ return list("w").filter(function(w){ return w.done; }); }
-// rotation follows completed sessions (shift work), counted from the plan start
-function rotation(){
-  var s = planStart();
-  var n = doneWorkouts().filter(function(w){ return !s || String(w.date) >= String(s); }).length;
-  return PLAN.ROTATION[n % PLAN.ROTATION.length];
-}
+/* ---------- plan position + tempos: the rules live in js/tempo-core.js (shared with /api/mentor) ---------- */
+var core = RT.tempoCore(PLAN);
+function list(kind){ return core.list(st, kind); }
+function baselines(rud){ return core.baselines(st, rud); }
+function planStart(){ return core.planStart(st); }
+function stage(now){ return core.stage(st, now == null ? RT.now() : now); }
+function planMonth(now){ return core.planMonth(st, now == null ? RT.now() : now); }
+function rotation(){ return core.rotation(st); }
 function weekDays(now){
   now = now == null ? RT.now() : now;
-  var ws = RT.weekStart(new Date(now)), days = {};
-  for(var i=0;i<7;i++) days[RT.ymd(RT.addDays(ws,i))] = false;
-  doneWorkouts().forEach(function(w){ var k = dayKey(w.date); if(k in days) days[k] = true; });
-  var legacy = (RT.plan && RT.plan.days) || {};
-  Object.keys(days).forEach(function(k){ if(legacy[k]) days[k] = true; });
-  return days;
+  return core.weekDays(st, dayKey(now), dayKey, (RT.plan && RT.plan.days) || {});
 }
 function weekCount(now){ var d = weekDays(now); return Object.keys(d).filter(function(k){ return d[k]; }).length; }
-function doneToday(now){ var k = dayKey(now == null ? RT.now() : now); return doneWorkouts().some(function(w){ return dayKey(w.date) === k; }); }
+function doneToday(now){ var k = dayKey(now == null ? RT.now() : now); return core.doneWorkouts(st).some(function(w){ return dayKey(w.date) === k; }); }
 
-/* ---------- tempos ---------- */
 function rud(id){ return PLAN.RUD[id] || null; }
-function subdivOf(id){ var r = rud(id); return r ? r.subdiv : PLAN.S16; }
-function latestBaseline(id){ var b = baselines(id); return b.length ? b[b.length-1] : null; }
-function results(id){ return list("k").filter(function(x){ return !id || x.rud === id; }); }
-function changes(id){ return list("t").filter(function(x){ return !id || x.rud === id; }); }
-function cleanTwice(x){ return x.rating === "clean" && !(x.why && x.why.length) && (+x.reps || 0) >= 2; }
-// current clean max: the latest baseline, raised by any later block played clean twice (two 16-bar reps)
-function cleanMax(id){
-  var b = latestBaseline(id); if(!b) return null;
-  var best = {bpm:b.bpm, date:b.date, src:"baseline"};
-  results(id).forEach(function(x){ if(String(x.date) >= String(b.date) && cleanTwice(x) && x.bpm > best.bpm) best = {bpm:x.bpm, date:x.date, src:"clean"}; });
-  return best;
-}
-// tempo the next session uses: the last approved change since the baseline, else clean max − 20,
-// else the parent rudiment's working tempo − 10, else 60
-function workTempo(id, depth){
-  depth = depth || 0;
-  var b = latestBaseline(id), ch = changes(id).filter(function(x){ return !b || String(x.date) >= String(b.date); });
-  if(ch.length) return ch[ch.length-1].to;
-  var cm = cleanMax(id);
-  if(cm) return Math.max(40, cm.bpm - PLAN.RAISE.workBelowMax);
-  var r = rud(id);
-  if(r && r.parent && depth < 4) return Math.max(50, workTempo(r.parent, depth+1) - 10);
-  return 60;
-}
-function checkRud(now){
-  var s = planStart(), weeks = s ? Math.floor((now - new Date(s).getTime()) / (7*864e5)) : 0;
-  return PLAN.CHECK_ORDER[Math.max(0, weeks) % PLAN.CHECK_ORDER.length];
-}
+function subdivOf(id){ return core.subdivOf(id); }
+function latestBaseline(id){ return core.latestBaseline(st, id); }
+function results(id){ return core.results(st, id); }
+function changes(id){ return core.changes(st, id); }
+var cleanTwice = core.cleanTwice;
+function cleanMax(id){ return core.cleanMax(st, id); }
+function workTempo(id){ return core.workTempo(st, id); }
+function checkRud(now){ return core.checkRud(st, now); }
 function part(id, bpm, extra){ return Object.assign({rud:id, bpm:RT.clampBpm(bpm), subdiv:subdivOf(id)}, extra || {}); }
 
 /* today's 30-minute session, derived */
@@ -133,33 +89,15 @@ function todaySession(now){
 }
 
 /* ---------- the raise rule (suggest only; Paul approves) ---------- */
-function stepFor(gap){ var s = PLAN.RAISE.steps; for(var i=0;i<s.length;i++) if(gap > s[i].gapOver) return s[i].by; return 2; }
+var stepFor = core.stepFor, reasonName = core.reasonName;
 // r: {rud, subdiv, bpm, rating, why[], reps, id?}. Returns {kind:"raise"|"down"|"stay"|"stop", ...}
-function suggest(r, prior){
-  var why = r.why || [];
-  if(why.indexOf("pain") >= 0) return {kind:"stop", text:"כאב: עוצרים להיום. כאב שלא עובר עד הבוקר, או נימול ועקצוץ, הם סימן לפנות לרופא."};
-  if(r.rating === "broke") return {kind:"down", from:r.bpm, to:Math.max(30, r.bpm - PLAN.RAISE.downBy), text:"נשבר ← מציע לרדת ל־"+Math.max(30, r.bpm - PLAN.RAISE.downBy)};
-  if(why.length) return {kind:"stay", text:"נשארים ב־"+r.bpm+": לא מעלים כשיש "+why.map(reasonName).join(", ")};
-  if(r.rating === "ok") return {kind:"stay", text:"סביר ← נשארים ב־"+r.bpm+" בפעם הבאה"};
-  if(r.rating !== "clean") return null;
-  prior = prior === undefined ? previousResult(r) : prior;
-  var two = (+r.reps || 0) >= 2 || (prior && prior.rating === "clean" && !(prior.why && prior.why.length) && +prior.bpm === +r.bpm);
-  if(!two) return {kind:"stay", text:"נקי ← עוד חזרה נקייה אחת באותו קצב ומציעים להעלות"};
-  var cm = cleanMax(r.rud), ceiling = cm ? Math.max(cm.bpm, r.bpm) : r.bpm, by = stepFor(ceiling - r.bpm);
-  if(cm && r.bpm < cm.bpm) by = stepFor(cm.bpm - r.bpm);
-  return {kind:"raise", from:r.bpm, to:r.bpm + by, by:by, text:"נקי פעמיים ברצף ← מציע להעלות ל־"+(r.bpm + by)};
-}
-function previousResult(r){
-  var all = results(r.rud).filter(function(x){ return x._id !== r.id && x.rating && String(x.date) <= String(r.date || iso()); });
-  return all.length ? all[all.length-1] : null;
-}
-function reasonName(id){ for(var i=0;i<PLAN.REASONS.length;i++) if(PLAN.REASONS[i].id === id) return PLAN.REASONS[i].name; return id; }
+function suggest(r, prior){ return core.suggest(st, r, prior, iso()); }
 function approve(s, r){
   if(!s || (s.kind !== "raise" && s.kind !== "down") || !r || !r.rud) return null;
   var id = r.rud + "|" + iso();
   return put("t", id, {rud:r.rud, subdiv:r.subdiv || subdivOf(r.rud), from:s.from, to:s.to, date:iso(), kind:s.kind, basedOn:r.id || ""});
 }
-function approvedFor(r){ return !!r && changes(r.rud).some(function(x){ return x.basedOn && x.basedOn === r.id; }); }
+function approvedFor(r){ return core.approvedFor(st, r); }
 
 /* ---------- forecast (estimates from the plan tables) ---------- */
 var FAMILY = {single:"single", weak:"single", accent:"single", single4:"single", single7:"single", chain:"para",

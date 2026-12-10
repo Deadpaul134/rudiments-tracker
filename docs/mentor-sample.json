@@ -1,0 +1,628 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-10T17:22:38.120Z",
+  "timeZone": "Asia/Jerusalem",
+  "account": {
+    "name": "Paul (fixture)",
+    "memberSince": "2025-11-05T17:22:03.595Z",
+    "recordCounts": {
+      "baselines": 4,
+      "blockResults": 7,
+      "tempoChanges": 1,
+      "workouts": 3,
+      "legacyEntries": 4,
+      "legacySessions": 1,
+      "legacyPracticeDays": 2
+    }
+  },
+  "window": {
+    "since": "2026-09-12",
+    "until": "2026-12-10",
+    "days": 90
+  },
+  "plan": {
+    "started": true,
+    "planStart": "2026-10-31T17:22:03.595Z",
+    "planMonth": 2,
+    "stage": {
+      "n": 1,
+      "name": "בסיס",
+      "months": [
+        1,
+        3
+      ],
+      "goal": "סינגלים ופרדידל נקיים, דאבלים שווים, יד חלשה לא נשארת מאחור",
+      "exit": "מקסימום נקי עלה בכ־10 עד 15 BPM ושתי הידיים שוות"
+    },
+    "rotationDay": {
+      "day": 3,
+      "focus": "פלאמים",
+      "technique": "גובה תו החן: נמוך ושקט",
+      "apply": "פלאם על הסנר מעל גרוב",
+      "coreRudiments": [
+        "flam",
+        "drag"
+      ]
+    },
+    "completedWorkouts": 3
+  },
+  "weeklyGoal": {
+    "daysTarget": 5,
+    "daysPracticedThisWeek": 2,
+    "weekStart": "2026-12-06",
+    "weekEnd": "2026-12-12",
+    "days": [
+      {
+        "date": "2026-12-06",
+        "practiced": false
+      },
+      {
+        "date": "2026-12-07",
+        "practiced": true
+      },
+      {
+        "date": "2026-12-08",
+        "practiced": true
+      },
+      {
+        "date": "2026-12-09",
+        "practiced": false
+      },
+      {
+        "date": "2026-12-10",
+        "practiced": false
+      },
+      {
+        "date": "2026-12-11",
+        "practiced": false
+      },
+      {
+        "date": "2026-12-12",
+        "practiced": false
+      }
+    ]
+  },
+  "baselineTests": {
+    "single": [
+      {
+        "date": "2026-10-31T17:22:03.595Z",
+        "bpm": 90,
+        "subdivision": "שש-עשריות"
+      }
+    ],
+    "double": [
+      {
+        "date": "2026-10-31T18:22:03.595Z",
+        "bpm": 70,
+        "subdivision": "שש-עשריות"
+      }
+    ],
+    "para": [
+      {
+        "date": "2026-10-31T19:22:03.595Z",
+        "bpm": 85,
+        "subdivision": "שש-עשריות"
+      }
+    ],
+    "flam": [
+      {
+        "date": "2026-10-31T20:22:03.595Z",
+        "bpm": 80,
+        "subdivision": "שמיניות"
+      }
+    ]
+  },
+  "rudiments": {
+    "double": {
+      "name": "דאבל סטרוק",
+      "en": "Double Stroke Open Roll",
+      "tier": 1,
+      "subdivision": "שש-עשריות",
+      "inTodaysSession": false,
+      "latestCleanMax": {
+        "bpm": 70,
+        "date": "2026-10-31T18:22:03.595Z",
+        "source": "baseline"
+      },
+      "legacyLatestClean": null,
+      "nextSuggestedTempo": {
+        "bpm": 50,
+        "basis": "clean-max"
+      },
+      "lastSuggestion": {
+        "kind": "down",
+        "from": 50,
+        "to": 45,
+        "text": "נשבר ← מציע לרדת ל־45",
+        "basedOnDate": "2026-12-07T17:22:03.595Z",
+        "approved": false
+      }
+    },
+    "drag": {
+      "name": "דראג",
+      "en": "Drag",
+      "tier": 1,
+      "subdivision": "שמיניות",
+      "inTodaysSession": true,
+      "latestCleanMax": null,
+      "legacyLatestClean": null,
+      "nextSuggestedTempo": {
+        "bpm": 50,
+        "basis": "parent",
+        "parent": "flam"
+      },
+      "lastSuggestion": null
+    },
+    "flam": {
+      "name": "פלאם",
+      "en": "Flam",
+      "tier": 1,
+      "subdivision": "שמיניות",
+      "inTodaysSession": true,
+      "latestCleanMax": {
+        "bpm": 80,
+        "date": "2026-10-31T20:22:03.595Z",
+        "source": "baseline"
+      },
+      "legacyLatestClean": null,
+      "nextSuggestedTempo": {
+        "bpm": 60,
+        "basis": "clean-max"
+      },
+      "lastSuggestion": null
+    },
+    "para": {
+      "name": "פרדידל",
+      "en": "Single Paradiddle",
+      "tier": 1,
+      "subdivision": "שש-עשריות",
+      "inTodaysSession": false,
+      "latestCleanMax": {
+        "bpm": 85,
+        "date": "2026-10-31T19:22:03.595Z",
+        "source": "baseline"
+      },
+      "legacyLatestClean": null,
+      "nextSuggestedTempo": {
+        "bpm": 65,
+        "basis": "clean-max"
+      },
+      "lastSuggestion": {
+        "kind": "stay",
+        "from": null,
+        "to": null,
+        "text": "נקי ← עוד חזרה נקייה אחת באותו קצב ומציעים להעלות",
+        "basedOnDate": "2026-12-09T17:22:03.595Z",
+        "approved": null
+      }
+    },
+    "single": {
+      "name": "סינגל סטרוק",
+      "en": "Single Stroke Roll",
+      "tier": 1,
+      "subdivision": "שש-עשריות",
+      "inTodaysSession": false,
+      "latestCleanMax": {
+        "bpm": 90,
+        "date": "2026-10-31T17:22:03.595Z",
+        "source": "baseline"
+      },
+      "legacyLatestClean": {
+        "bpm": 120,
+        "date": "2026-10-11T17:22:03.595Z",
+        "subdivision": null,
+        "legacySub": "single8"
+      },
+      "nextSuggestedTempo": {
+        "bpm": 74,
+        "basis": "approved-change"
+      },
+      "lastSuggestion": {
+        "kind": "raise",
+        "from": 74,
+        "to": 78,
+        "text": "נקי פעמיים ברצף ← מציע להעלות ל־78",
+        "basedOnDate": "2026-12-07T17:22:03.595Z",
+        "approved": false
+      }
+    }
+  },
+  "tempoHistory": {
+    "single": [
+      {
+        "date": "2026-10-11T17:22:03.595Z",
+        "day": "2026-10-11",
+        "bpm": 120,
+        "subdivision": null,
+        "rating": null,
+        "reasons": [],
+        "reasonNames": [],
+        "source": "legacy",
+        "kind": "legacy-clean",
+        "legacySub": "single8",
+        "hard": 130,
+        "breakBpm": null,
+        "brokeAt": [
+          "יד שמאל"
+        ],
+        "notes": "בשמיניות"
+      },
+      {
+        "date": "2026-10-31T17:22:03.595Z",
+        "day": "2026-10-31",
+        "bpm": 90,
+        "subdivision": "שש-עשריות",
+        "rating": null,
+        "reasons": [],
+        "reasonNames": [],
+        "source": "studio",
+        "kind": "baseline"
+      },
+      {
+        "date": "2026-11-10T17:22:03.595Z",
+        "day": "2026-11-10",
+        "bpm": 70,
+        "subdivision": "שש-עשריות",
+        "rating": "clean",
+        "reasons": [],
+        "reasonNames": [],
+        "source": "studio",
+        "kind": "block",
+        "reps": 2,
+        "cleanTwice": true,
+        "block": "rudiments",
+        "sessionId": "w_1"
+      },
+      {
+        "date": "2026-11-10T17:22:03.595Z",
+        "day": "2026-11-10",
+        "bpm": 85,
+        "subdivision": "שש-עשריות",
+        "rating": "clean",
+        "reasons": [],
+        "reasonNames": [],
+        "source": "studio",
+        "kind": "block",
+        "reps": 0,
+        "cleanTwice": false,
+        "block": "ladder",
+        "sessionId": "w_1",
+        "ladder": {
+          "base": 70,
+          "top": 85
+        }
+      },
+      {
+        "date": "2026-11-11T17:22:03.595Z",
+        "day": "2026-11-11",
+        "bpm": 74,
+        "subdivision": "שש-עשריות",
+        "rating": null,
+        "reasons": [],
+        "reasonNames": [],
+        "source": "studio",
+        "kind": "tempo-change",
+        "change": "raise",
+        "from": 70
+      },
+      {
+        "date": "2026-12-07T17:22:03.595Z",
+        "day": "2026-12-07",
+        "bpm": 74,
+        "subdivision": "שש-עשריות",
+        "rating": "clean",
+        "reasons": [],
+        "reasonNames": [],
+        "source": "studio",
+        "kind": "block",
+        "reps": 2,
+        "cleanTwice": true,
+        "block": "rudiments",
+        "sessionId": "w_2"
+      }
+    ],
+    "double": [
+      {
+        "date": "2026-10-31T18:22:03.595Z",
+        "day": "2026-10-31",
+        "bpm": 70,
+        "subdivision": "שש-עשריות",
+        "rating": null,
+        "reasons": [],
+        "reasonNames": [],
+        "source": "studio",
+        "kind": "baseline"
+      },
+      {
+        "date": "2026-12-07T17:22:03.595Z",
+        "day": "2026-12-07",
+        "bpm": 50,
+        "subdivision": "שש-עשריות",
+        "rating": "broke",
+        "reasons": [
+          "weak",
+          "stops"
+        ],
+        "reasonNames": [
+          "יד חלשה",
+          "עצירות"
+        ],
+        "source": "studio",
+        "kind": "block",
+        "reps": 1,
+        "cleanTwice": false,
+        "block": "rudiments",
+        "sessionId": "w_2"
+      }
+    ],
+    "para": [
+      {
+        "date": "2026-10-31T19:22:03.595Z",
+        "day": "2026-10-31",
+        "bpm": 85,
+        "subdivision": "שש-עשריות",
+        "rating": null,
+        "reasons": [],
+        "reasonNames": [],
+        "source": "studio",
+        "kind": "baseline"
+      },
+      {
+        "date": "2026-11-10T17:22:03.595Z",
+        "day": "2026-11-10",
+        "bpm": 65,
+        "subdivision": "שש-עשריות",
+        "rating": "ok",
+        "reasons": [
+          "tension"
+        ],
+        "reasonNames": [
+          "מתח"
+        ],
+        "source": "studio",
+        "kind": "block",
+        "reps": 2,
+        "cleanTwice": false,
+        "block": "rudiments",
+        "sessionId": "w_1"
+      },
+      {
+        "date": "2026-12-09T17:22:03.595Z",
+        "day": "2026-12-09",
+        "bpm": 66,
+        "subdivision": "שש-עשריות",
+        "rating": "clean",
+        "reasons": [],
+        "reasonNames": [],
+        "source": "studio",
+        "kind": "block",
+        "reps": 1,
+        "cleanTwice": false,
+        "block": "rudiments",
+        "sessionId": "w_3"
+      }
+    ],
+    "flam": [
+      {
+        "date": "2026-10-31T20:22:03.595Z",
+        "day": "2026-10-31",
+        "bpm": 80,
+        "subdivision": "שמיניות",
+        "rating": null,
+        "reasons": [],
+        "reasonNames": [],
+        "source": "studio",
+        "kind": "baseline"
+      },
+      {
+        "date": "2026-11-20T17:22:03.595Z",
+        "day": "2026-11-20",
+        "bpm": 80,
+        "subdivision": "שמיניות",
+        "rating": "ok",
+        "reasons": [],
+        "reasonNames": [],
+        "source": "legacy",
+        "kind": "legacy-work",
+        "legacySub": "flamL",
+        "notes": ""
+      }
+    ],
+    "legacy:dyn80": [
+      {
+        "date": "2026-11-30T17:22:03.595Z",
+        "day": "2026-11-30",
+        "bpm": 80,
+        "subdivision": "רבעים",
+        "rating": null,
+        "reasons": [],
+        "reasonNames": [],
+        "source": "legacy",
+        "kind": "legacy-clean",
+        "legacySub": "dyn80",
+        "hard": null,
+        "breakBpm": null,
+        "brokeAt": [],
+        "notes": "ברבעים"
+      }
+    ]
+  },
+  "recentSessions": [
+    {
+      "source": "studio",
+      "id": "w_3",
+      "date": "2026-12-09T17:22:03.595Z",
+      "day": "2026-12-09",
+      "endedAt": null,
+      "done": false,
+      "minutes": null,
+      "rotationDay": 1,
+      "stage": 1,
+      "workoutRecord": false,
+      "blocks": [
+        {
+          "date": "2026-12-09T17:22:03.595Z",
+          "block": "rudiments",
+          "part": 0,
+          "rudiment": "para",
+          "bpm": 66,
+          "subdivision": "שש-עשריות",
+          "rating": "clean",
+          "reasons": [],
+          "reasonNames": [],
+          "reps": 1
+        },
+        {
+          "date": "2026-12-09T17:22:03.595Z",
+          "block": "rudiments",
+          "part": 0,
+          "rudiment": "flam",
+          "bpm": 60,
+          "subdivision": "שמיניות",
+          "rating": null,
+          "reasons": [],
+          "reasonNames": [],
+          "reps": 0
+        }
+      ]
+    },
+    {
+      "source": "studio",
+      "id": "w_2",
+      "date": "2026-12-07T17:22:03.595Z",
+      "day": "2026-12-07",
+      "endedAt": "2026-12-07T17:22:03.595Z",
+      "done": true,
+      "minutes": 29,
+      "rotationDay": 2,
+      "stage": 1,
+      "blocks": [
+        {
+          "date": "2026-12-07T17:22:03.595Z",
+          "block": "rudiments",
+          "part": 0,
+          "rudiment": "double",
+          "bpm": 50,
+          "subdivision": "שש-עשריות",
+          "rating": "broke",
+          "reasons": [
+            "weak",
+            "stops"
+          ],
+          "reasonNames": [
+            "יד חלשה",
+            "עצירות"
+          ],
+          "reps": 1
+        },
+        {
+          "date": "2026-12-07T17:22:03.595Z",
+          "block": "rudiments",
+          "part": 0,
+          "rudiment": "single",
+          "bpm": 74,
+          "subdivision": "שש-עשריות",
+          "rating": "clean",
+          "reasons": [],
+          "reasonNames": [],
+          "reps": 2
+        }
+      ]
+    },
+    {
+      "source": "legacy",
+      "id": "s_legacy1",
+      "date": "2026-11-25",
+      "day": "2026-11-25",
+      "ts": "2026-11-25 18:30",
+      "minutes": 25,
+      "kind": "routine",
+      "steps": "חימום, פלאם",
+      "notes": "fixture"
+    },
+    {
+      "source": "studio",
+      "id": "w_1",
+      "date": "2026-11-10T17:22:03.595Z",
+      "day": "2026-11-10",
+      "endedAt": "2026-11-10T17:22:03.595Z",
+      "done": true,
+      "minutes": 31,
+      "rotationDay": 1,
+      "stage": 1,
+      "blocks": [
+        {
+          "date": "2026-11-10T17:22:03.595Z",
+          "block": "rudiments",
+          "part": 0,
+          "rudiment": "single",
+          "bpm": 70,
+          "subdivision": "שש-עשריות",
+          "rating": "clean",
+          "reasons": [],
+          "reasonNames": [],
+          "reps": 2
+        },
+        {
+          "date": "2026-11-10T17:22:03.595Z",
+          "block": "rudiments",
+          "part": 0,
+          "rudiment": "para",
+          "bpm": 65,
+          "subdivision": "שש-עשריות",
+          "rating": "ok",
+          "reasons": [
+            "tension"
+          ],
+          "reasonNames": [
+            "מתח"
+          ],
+          "reps": 2
+        },
+        {
+          "date": "2026-11-10T17:22:03.595Z",
+          "block": "ladder",
+          "part": 0,
+          "rudiment": "single",
+          "bpm": 85,
+          "subdivision": "שש-עשריות",
+          "rating": "clean",
+          "reasons": [],
+          "reasonNames": [],
+          "reps": 0
+        }
+      ]
+    }
+  ],
+  "practiceDays": [
+    {
+      "date": "2026-11-10",
+      "sources": [
+        "studio-workout"
+      ],
+      "countsTowardWeeklyGoal": true
+    },
+    {
+      "date": "2026-11-25",
+      "sources": [
+        "legacy-day",
+        "legacy-session"
+      ],
+      "countsTowardWeeklyGoal": true
+    },
+    {
+      "date": "2026-12-07",
+      "sources": [
+        "studio-workout"
+      ],
+      "countsTowardWeeklyGoal": true
+    },
+    {
+      "date": "2026-12-08",
+      "sources": [
+        "legacy-day"
+      ],
+      "countsTowardWeeklyGoal": true
+    }
+  ]
+}
