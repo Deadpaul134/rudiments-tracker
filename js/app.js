@@ -71,32 +71,40 @@ window.addEventListener("hashchange", go);
 RT.go = function(r){ if(location.hash === "#" + r) go(); else location.hash = r; };
 
 /* ======================= היום ======================= */
-function partLine(b){
-  var ps = b.parts;
-  if(b.id === "technique") return esc(ps[0].label) + ' · <span class="num">' + ps[0].bpm + '</span> · ' + subTxt(ps[0].subdiv);
-  if(b.id === "cooldown") return esc(ps[0].label);
-  if(b.id === "apply") return esc(ps[0].label);
-  if(b.id === "ladder") return esc(rudName(ps[0].rud)) + ' · מ־<span class="num">' + ps[0].bpm + '</span> · ' + subTxt(ps[0].subdiv);
-  var names = ps.map(function(p){ return esc(rudName(p.rud)) + (p.check ? " (בדיקה)" : ""); }).join(", ");
-  var bpms = ps.map(function(p){ return p.bpm; });
-  var same = bpms.every(function(v){ return v === bpms[0]; });
-  var subs = ps.map(function(p){ return subTxt(p.subdiv); }).filter(function(v, i, a){ return a.indexOf(v) === i; }).join(" / ");
-  return names + ' · <span class="num">' + (same ? bpms[0] : bpms.join(" / ")) + '</span> · ' + subs;
-}
+function blockTitle(b){ var p = b.parts[0]; return b.kind === "technique" ? "טכניקה · " + p.label : b.title; }
+function blockLine(b){ var p = b.parts[0]; return '<span class="num">' + p.bpm + '</span> BPM · ' + subTxt(p.subdiv); }
 function firstName(){
   var a = RT.sync.account(); var n = (a.signedIn || a.expired) ? String(a.name || "").trim().split(/\s+/)[0] : "";
   return n ? "שלום " + n : "שלום";
 }
+function lastAuto(rud){
+  var ef = S.effectiveTempo(rud);
+  return ef && ef.basis === "auto-change" ? ef : null;
+}
 function renderToday(){
-  var plan = S.todaySession(), has = S.hasBaseline();
+  var plan = S.todaySession(), has = S.hasBaseline(), prog = S.todayProgress();
   $("tStage").textContent = "שלב " + plan.stage.n + " · " + plan.stage.name;
-  $("tTitle").textContent = "יום " + plan.rot.day + " בסבב · " + plan.rot.focus;
-  $("tWeek").textContent = "השבוע " + S.weekCount() + " מתוך " + PLAN.WEEK_GOAL + " ימים";
+  $("tMode").textContent = "מצב: משולב";
+  $("tTitle").textContent = "בניתי לך אימון של " + plan.minutes + " דקות";
+  $("tWeek").textContent = "השבוע " + S.weekCount() + " מתוך " + PLAN.WEEK_GOAL;
   $("tHello").textContent = firstName();
+  var keys = plan.blocks.map(S.blockKey), started = keys.some(function(k){ return prog[k]; });
+  var nextKey = keys.filter(function(k){ return !prog[k]; })[0] || null;
   var ol = $("tBlocks"); ol.innerHTML = "";
   plan.blocks.forEach(function(b, i){
-    var li = el("li", {"class":"blk", "data-block":b.id});
-    li.innerHTML = '<span class="blk-n num">' + (i+1) + '</span><span class="blk-t"><b>' + esc(b.title) + ' · <span class="num">' + b.min + '</span> דק׳</b><small>' + partLine(b) + '</small></span>';
+    var key = keys[i], g = prog[key], here = started && key === nextKey;
+    var li = el("li", {"class":"blk" + (g ? " is-" + g.status : "") + (here ? " here" : ""), "data-block":b.kind, "data-key":key});
+    var chips = (b.chips || []).map(function(c){ return '<span class="bchip">' + esc(c) + '</span>'; }).join("");
+    var st = g ? (g.status === "done" ? '<span class="st st-done">✓ הושלם' + (g.manual ? " · ידנית" : "") + '</span>' : '<span class="st st-skip">דולג</span>')
+      : here ? '<span class="st st-here">ממשיכים מכאן</span>' : "";
+    var acts = "";
+    if(!g) acts += '<button type="button" class="lnk" data-mark="' + esc(key) + '">סמן כהושלם</button>';
+    var au = b.kind === "rudiment" && lastAuto(b.parts[0].rud);
+    if(au && !g) acts += '<button type="button" class="lnk" data-undo="' + esc(au.id) + '">בטל וחזור ל־' + au.rec.from + '</button>';
+    li.innerHTML = '<span class="blk-n num">' + (i+1) + '</span><span class="blk-t"><b>' + esc(blockTitle(b)) + chips + st + '</b>' +
+      '<small class="blk-l">' + blockLine(b) + '</small><small class="blk-why">' + esc(b.why || "") + '</small>' +
+      (acts ? '<span class="blk-acts">' + acts + '</span>' : '') + '</span>' +
+      '<span class="blk-m"><b class="num">' + b.min + '</b><small>דק׳</small></span>';
     ol.appendChild(li);
   });
   if(!has){
@@ -109,12 +117,26 @@ function renderToday(){
   } else {
     $("tHeroN").textContent = String(plan.minutes);
     $("tHeroL").textContent = "דקות אימון";
-    $("tStartT").textContent = SES.active() ? "חזרה לאימון" : "התחל אימון";
+    var resume = started && nextKey && !SES.active();
+    $("tStartT").textContent = SES.active() ? "חזרה לאימון" : resume ? "ממשיכים מבלוק " + (keys.indexOf(nextKey) + 1) : "התחל אימון";
     $("tStart").dataset.act = "session";
     $("tAlt").hidden = true;
-    $("tNote").textContent = (S.doneToday() ? "האימון של היום הושלם ✓ · " : "") + "6 בלוקים · חודש " + plan.month + " מתוך 12";
+    $("tNote").textContent = (S.doneToday() ? "האימון של היום הושלם ✓ · " : "") + plan.blocks.length + " בלוקים לפי הנתונים שלך · הכול על הפד";
   }
 }
+$("tBlocks").addEventListener("click", function(e){
+  var m = e.target.closest("[data-mark]"), u = e.target.closest("[data-undo]");
+  if(m){
+    var key = m.dataset.mark, plan = S.todaySession(), b = plan.blocks.filter(function(x){ return S.blockKey(x) === key; })[0];
+    if(!b) return;
+    S.recordBlockDone({block:b.kind, key:key, rud:b.parts[0].rud, session:"", plannedSec:b.min * 60, actualSec:0, manual:true});
+    RT.toast("סומן כהושלם: " + blockTitle(b));
+    renderToday();
+  } else if(u){
+    if(S.undo(u.dataset.undo)) RT.toast("בוטל: הטמפו חזר");
+    renderToday();
+  }
+});
 $("tStart").addEventListener("click", function(){
   if(this.dataset.act === "baseline"){ startBaseline(); return; }
   startSession();
@@ -136,19 +158,21 @@ RT.metro.onBeat(function(beat, count){
 });
 
 /* ======================= מסך תרגול ======================= */
+function runLabel(r){ return r.bpm + " · " + (r.rating ? RT.RATINGS[r.rating] : "בלי דירוג") + " · " + r.bars + " תיבות"; }
 function renderPractice(){
   var P = SES.state(), s = SES.step();
   if(P.phase === "done"){ renderDone(P); return; }
   $("pDone").hidden = true;
   if(!s) return;
-  var rest = P.phase === "rest";
-  $("pBlock").textContent = s.title;
-  $("pName").textContent = s.rud && s.block !== "technique" ? rudName(s.rud) + (s.check ? " · בדיקה" : "") : (s.label || s.title);
-  var r = s.rud && PLAN.RUD[s.rud];
-  $("pStick").innerHTML = r && s.block !== "technique" ? RT.stickHTML(r.stick) : "";
-  $("pStick").hidden = !(r && s.block !== "technique");
-  $("pWhat").textContent = s.block === "apply" || s.block === "cooldown" ? s.what : s.what + (s.block === "technique" ? "" : "");
-  $("pBlockN").textContent = "בלוק " + (s.bi + 1) + " מתוך " + s.bn + (s.pn > 1 ? " · חלק " + (s.pi + 1) + " מתוך " + s.pn : "");
+  var rest = P.phase === "rest", runRest = rest && P.restKind === "run", blockRest = rest && P.restKind === "block";
+  $("pSkip").hidden = false;
+  $("pBlock").textContent = s.block === "rudiment" ? "רודימנטים" : s.title;
+  $("pName").textContent = s.block === "technique" ? s.label : s.rud && s.block !== "cooldown" ? rudName(s.rud) : (s.label || s.title);
+  var r = s.rud && PLAN.RUD[s.rud], showStick = !!(r && s.block !== "technique");
+  $("pStick").innerHTML = showStick ? RT.stickHTML(r.stick) : "";
+  $("pStick").hidden = !showStick;
+  $("pWhat").textContent = s.what + (s.why ? " · " + s.why : "");
+  $("pBlockN").textContent = "בלוק " + (s.bi + 1) + " מתוך " + s.bn;
   $("pBpm").textContent = String(P.bpm);
   $("pSub").textContent = subTxt(s.subdiv);
   var total = s.sec * 1000, left = Math.max(0, total - P.elapsed);
@@ -156,47 +180,66 @@ function renderPractice(){
   var line = "";
   if(P.phase === "ready") line = "לחיצה על נגן מתחילה ספירה של 4 · " + mmss(total);
   else if(P.phase === "countin") line = "ספירה…";
-  else if(rest) line = "הבלוק הסתיים";
-  else if(P.ladder){
-    var L = P.ladder;
-    line = L.dropped ? "סולם: ירדנו ל־" + P.bpm + " · שולטים ונגמרים רפויים · " + mmss(left)
-      : "סולם · שיא " + L.top + " · עולים ב־5 בעוד " + mmss(Math.max(0, (L.rungAt + PLAN.LADDER.stepSec) * 1000 - P.elapsed)) + (L.hold ? " (נשארים)" : "") + " · " + mmss(left);
-  } else if(s.bars){
-    var bars = Math.floor(P.bars), rep = Math.floor(bars / s.bars), inRep = bars % s.bars + 1;
-    line = "תיבה " + inRep + " מתוך " + s.bars + " · חזרה " + Math.min(rep + 1, s.reps) + " מתוך " + s.reps + (rep >= s.reps ? " ✓" : "") + " · " + mmss(left);
+  else if(runRest) line = "ריצה " + (P.runs.length + 1) + " הסתיימה · נשארו " + mmss(left) + " בבלוק";
+  else if(blockRest) line = "הבלוק הסתיים";
+  else if(s.runs){
+    var bars = Math.floor(P.bars);
+    line = "ריצה " + (P.runs.length + 1) + " · תיבה " + Math.min(bars + 1, s.bars) + " מתוך " + s.bars + " · נשארו " + mmss(left);
   } else line = mmss(left);
   if(P.paused) line = "בהשהיה · " + mmss(left);
   $("pLine").textContent = line;
+  var runs = P.runs.slice(); if(P.run && P.run.rating) runs.push(P.run);
+  $("pRuns").hidden = !(s.runs && runs.length);
+  $("pRuns").innerHTML = runs.map(function(x){ return '<li class="run' + (x.rating ? " r-" + x.rating : "") + '">' + esc(runLabel(x)) + '</li>'; }).join("");
   $("pPlayIcon").innerHTML = (P.phase === "play" || P.phase === "countin") && !P.paused ? PAUSE_SVG : PLAY_SVG;
-  $("pHold").hidden = !(P.ladder && P.phase === "play" && !P.ladder.dropped);
   $("pCtl").hidden = rest;
   $("pRest").hidden = !rest;
+  var d = rest ? P.dec : null;
+  var showAuto = !!(d && d.auto && (d.kind === "raise" || d.kind === "down") && !d.undone);
+  var showAsk = !!(d && d.kind === "raise" && d.need && !d.approved && !d.dismissed);
+  $("pAuto").hidden = !showAuto; $("pAsk").hidden = !showAsk;
   if(rest){
-    var rec = P.rec || {};
+    var rateable = runRest || (blockRest && !s.runs);
+    $("pRestQ").textContent = runRest ? "ריצה של " + P.run.bars + " תיבות ב־" + P.run.bpm + " · איך היה?" : rateable ? "איך היה?" : "הבלוק הסתיים · ממשיכים לבלוק הבא";
+    document.querySelector("#pRest .rates").hidden = !rateable;
+    $("pWhy").hidden = !rateable;
+    var rec = runRest ? P.run : (P.rec || {});
     document.querySelectorAll("#pRest [data-rate]").forEach(function(b){ var on = rec.rating === b.dataset.rate; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
     document.querySelectorAll("#pWhy [data-why]").forEach(function(b){ var on = P.why.indexOf(b.dataset.why) >= 0; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
-    var sg = P.sugg;
-    $("pSugg").hidden = !sg;
-    if(sg){
-      $("pSuggT").textContent = sg.approved ? "אושר ← בפעם הבאה " + sg.to : sg.text;
-      var act = (sg.kind === "raise" || sg.kind === "down") && !sg.approved && !sg.dismissed;
-      $("pApprove").hidden = !act; $("pDismiss").hidden = !act;
-      $("pSugg").className = "sugg k-" + sg.kind;
+    var txt = "", kind = "stay";
+    if(d){
+      kind = d.kind;
+      if(d.kind === "stay" || d.kind === "stop") txt = d.text;
+      else if(d.auto && d.undone){ txt = "בוטל ← נשארים ב־" + d.from; kind = "stay"; }
+      else if(d.need && d.approved){ txt = "אושר ← ממשיכים ב־" + d.to; kind = "raise"; }
+      else if(d.need && d.dismissed){ txt = "לא עכשיו ← נשארים ב־" + d.from; kind = "stay"; }
     }
-    var last = P.i >= P.steps.length - 1;
-    $("pNextT").textContent = last ? "סיום האימון" : (P.restHold ? "המשך" : "המשך · " + Math.ceil(P.restLeft / 1000));
+    $("pSugg").hidden = !txt; $("pSuggT").textContent = txt; $("pSugg").className = "sugg k-" + kind;
+    if(showAuto){
+      $("pAutoTag").textContent = d.kind === "raise" ? "עלה לבד" : "ירד לבד";
+      $("pAutoT").textContent = d.title;
+      $("pAutoWhy").textContent = d.text;
+      $("pAutoChecks").innerHTML = (d.checks || []).map(function(c){ return '<li>✓ ' + esc(c) + '</li>'; }).join("");
+      $("pUndo").textContent = "בטל וחזור ל־" + d.from;
+    }
+    if(showAsk){ $("pAskTag").textContent = d.tag; $("pAskT").textContent = d.text; }
+    var last = P.i >= P.steps.length - 1 && (blockRest || P.blockOver);
+    $("pNextT").textContent = P.stopped ? "סיום להיום" : last ? "סיום האימון" : (P.restHold ? "המשך" : "המשך · " + Math.ceil(P.restLeft / 1000));
   }
 }
 function renderDone(P){
-  $("pCtl").hidden = true; $("pRest").hidden = true; $("pDone").hidden = false;
-  $("pBlock").textContent = "סיום"; $("pName").textContent = "האימון הושלם"; $("pStick").hidden = true; $("pWhat").textContent = "";
+  $("pCtl").hidden = true; $("pRest").hidden = true; $("pDone").hidden = false; $("pSkip").hidden = true; $("pRuns").hidden = true;
+  $("pAuto").hidden = true; $("pAsk").hidden = true;
+  $("pBlock").textContent = "סיום"; $("pName").textContent = P.stopped ? "עצרנו להיום" : "האימון הושלם"; $("pStick").hidden = true;
+  $("pWhat").textContent = P.stopped ? "כאב: עוצרים להיום. כאב שלא עובר עד הבוקר, או נימול ועקצוץ, הם סימן לפנות לרופא." : "";
   $("pBlockN").textContent = "יום " + P.plan.rot.day + " בסבב";
   $("pBpm").textContent = String(P.plan.minutes); $("pSub").textContent = "דקות";
-  $("pProg").style.width = "100%"; $("pLine").textContent = "היום נספר ✓ · השבוע " + S.weekCount() + " מתוך " + PLAN.WEEK_GOAL;
+  $("pProg").style.width = "100%"; $("pLine").textContent = P.stopped ? "הבלוקים שהסתיימו נשמרו" : "היום נספר ✓ · השבוע " + S.weekCount() + " מתוך " + PLAN.WEEK_GOAL;
   $("pDoneT").textContent = "שורה אחת לכל בלוק:";
   $("pSum").innerHTML = P.results.map(function(r){
-    var b = PLAN.BLOCKS.filter(function(x){ return x.id === r.block; })[0] || {title:r.block};
-    return '<li><b>' + esc(b.title) + '</b> · ' + esc(rudName(r.rud)) + ' · <span class="num">' + r.bpm + '</span> · ' + (r.rating ? RT.RATINGS[r.rating] : "בלי דירוג") + (r.why && r.why.length ? " (" + r.why.map(S.reasonName).join(", ") + ")" : "") + '</li>';
+    if(r.status === "skipped") return '<li><b>' + esc(r.title) + '</b> · דולג</li>';
+    return '<li><b>' + esc(r.title) + '</b>' + (r.rud && r.block === "rudiment" ? '' : r.rud ? ' · ' + esc(rudName(r.rud)) : '') + ' · <span class="num">' + r.bpm + '</span> · ' + (r.rating ? RT.RATINGS[r.rating] : "בלי דירוג") +
+      (r.runs ? ' · ' + r.runs + ' ריצות' : '') + (r.why && r.why.length ? " (" + r.why.map(S.reasonName).join(", ") + ")" : "") + '</li>';
   }).join("");
 }
 SES.onChange(function(){ if(route === "practice") renderPractice(); else if(route === "today") renderToday(); });
@@ -206,14 +249,15 @@ document.querySelectorAll("#pRest [data-rate]").forEach(function(b){ b.addEventL
 (function(){ var box = $("pWhy"); PLAN.REASONS.forEach(function(r){ var b = el("button", {"type":"button", "class":"chip", "data-why":r.id, "aria-pressed":"false"}, esc(r.name)); b.addEventListener("click", function(){ SES.why(r.id); }); box.appendChild(b); }); })();
 $("pApprove").addEventListener("click", function(){ SES.approve(); });
 $("pDismiss").addEventListener("click", function(){ SES.dismiss(); });
+$("pUndo").addEventListener("click", function(){ SES.undo(); });
+$("pSkip").addEventListener("click", function(){ SES.skip(); });
 $("pNext").addEventListener("click", function(){ SES.next(); });
-$("pHold").addEventListener("click", function(){ SES.hold(); });
 $("pBack").addEventListener("click", function(){ SES.stop(); RT.go("today"); });
 $("pExit").addEventListener("click", exitPractice);
 function exitPractice(){
   var P = SES.state();
-  if(P.phase === "done" || P.phase === "ready"){ SES.stop(); RT.go("today"); return; }
-  modal("לצאת מהאימון?", "<p>הבלוקים שכבר הסתיימו נשמרים. היום ייספר רק אחרי אימון מלא.</p>", [
+  if(P.phase === "done" || (P.phase === "ready" && !P.results.length)){ SES.stop(); RT.go("today"); return; }
+  modal("לצאת מהאימון?", "<p>כל בלוק שהסתיים כבר נשמר. כשתחזור, ממשיכים מהבלוק הבא.</p>", [
     {t:"יציאה", primary:true, fn:function(){ SES.stop(); RT.go("today"); }}, {t:"המשך באימון"}]);
 }
 
@@ -284,7 +328,55 @@ function rowMeta(id){
   if(lb) return '<span class="old">היסטוריה</span> ' + RT.fmtDate(lb.date) + ' · <span class="num">' + lb.clean + '</span> BPM · ' + (subTxt(RT.subdivOf(lb)) || "חלוקה לא צוינה");
   return subTxt(r.subdiv) + ' · עוד לא נמדד';
 }
+/* stage progress: performance based; the move needs Paul's "אשר" */
+function stageBar(r, gate){
+  var span = gate.band[1] + 10, g = r.gain == null ? 0 : Math.max(0, r.gain);
+  var w = Math.min(100, g / span * 100), b0 = gate.band[0] / span * 100, b1 = gate.band[1] / span * 100;
+  return '<span class="sbar" aria-hidden="true"><i class="sfill" style="width:' + w.toFixed(1) + '%"></i><i class="sband" style="inset-inline-start:' + b0.toFixed(1) + '%;width:' + (b1 - b0).toFixed(1) + '%"></i></span>';
+}
+function renderStage(){
+  var box = $("stageCard"); if(!box) return;
+  if(!S.hasBaseline()){ box.innerHTML = '<p class="muted">ההתקדמות בשלב מופיעה אחרי מבחן הבסיס.</p>'; return; }
+  var a = S.stageAdvance(), ok = function(m){ return '<span class="s-ok' + (m ? " on" : "") + '">' + (m ? "✓" : "") + '</span>'; };
+  var h = '<div class="stg-main"><header class="stg-h"><h2 id="stageH">שלב ' + a.n + ' · ' + esc(a.stage.name) + '</h2>';
+  if(!a.gate){ box.innerHTML = h + '<p class="muted">השלב האחרון בתוכנית. היציאה ממנו היא מבחן בסיס חוזר.</p></header></div>'; return; }
+  h += '<p class="muted small">עוברים שלב כשהמקסימום הנקי עלה ב־' + a.gate.band[0] + '–' + a.gate.band[1] + ' BPM, הידיים שוות (פער של עד ' + a.gate.handGap + ') ועברו לפחות ' + (a.gate.minDays / 7) + ' שבועות</p></header>';
+  a.rows.forEach(function(r){
+    h += '<div class="srow" data-rud="' + r.rud + '"><span class="s-name">' + esc(r.name) + '</span><span class="s-val num">' + (r.base == null ? "—" : r.base) + ' ← ' + (r.now == null ? "—" : r.now) +
+      (r.gain != null ? ' <b>(' + (r.gain >= 0 ? "+" : "") + r.gain + ')</b>' : '') + '</span>' + stageBar(r, a.gate) + ok(r.met) + '</div>';
+  });
+  var hg = a.hands;
+  h += '<div class="srow" data-row="hands"><span class="s-name">פער ידיים</span><span class="s-val num">' + (hg.gap == null ? "עוד לא נמדד" : hg.a + ' מול ' + hg.b + ' · <b>' + hg.gap + '</b> BPM') + '</span><span class="s-note muted small">צריך עד ' + hg.max + (hg.source === "hands" ? " · לפי מקס לכל יד" : " · סינגל מול יד חלשה") + ' <button type="button" class="lnk" id="handsBtn">רשום מקס לכל יד</button></span>' + ok(hg.met) + '</div>';
+  h += '<div class="srow" data-row="days"><span class="s-name">זמן בשלב</span><span class="s-val num">' + a.days.n + ' ימים</span><span class="s-note muted small">לפחות ' + a.days.min + ' ימים (3 שבועות)</span>' + ok(a.days.met) + '</div>';
+  h += '</div>';
+  var side = '<aside class="stg-side' + (a.suggest ? " ask" : "") + '">';
+  if(a.suggest){
+    side += '<span class="dec-tag">דורש אישור · מעבר שלב</span><b>כל התנאים התקיימו ← אפשר לעבור לשלב ' + (a.n + 1) + ' · ' + esc(a.next.name) + '</b>' +
+      '<button type="button" class="btn primary" id="stageYes"><span>אשר מעבר לשלב ' + (a.n + 1) + '</span><span class="arr" aria-hidden="true">←</span></button>' +
+      '<button type="button" class="btn" id="stageLater">עוד שבוע בשלב ' + a.n + '</button>';
+  } else if(a.allMet && a.deferredUntil){
+    side += '<b>נשארים עוד קצת בשלב ' + a.n + '</b><p class="muted small">נשאל שוב ב־' + RT.fmtDate(a.deferredUntil) + '</p>';
+  } else {
+    var miss = a.rows.filter(function(r){ return !r.met; }).length + (a.hands.met ? 0 : 1) + (a.days.met ? 0 : 1);
+    side += '<b>עוד ' + miss + ' תנאים עד שלב ' + (a.n + 1) + '</b><p class="muted small">האפליקציה תציע את המעבר כשהכול מסומן ✓. השלב לא משתנה בלי אישור שלך.</p>';
+  }
+  box.innerHTML = h + side + '</aside>';
+  if($("stageYes")) $("stageYes").addEventListener("click", function(){ if(S.approveStage()){ RT.toast("עברנו לשלב " + (a.n + 1)); renderRudiments(); } });
+  if($("stageLater")) $("stageLater").addEventListener("click", function(){ S.deferStage(7); RT.toast("נשארים עוד שבוע בשלב " + a.n); renderRudiments(); });
+  $("handsBtn").addEventListener("click", handsForm);
+}
+function handsForm(){
+  var body = '<p class="muted small">המקסימום הנקי של סינגל סטרוק כשכל יד מובילה לבד (16 תיבות פעמיים, על הפד).</p>' +
+    '<label class="fld inline"><span>יד ימין (R)</span><input type="number" class="tin num" id="fHandR" min="20" max="300" inputmode="numeric"></label>' +
+    '<label class="fld inline"><span>יד שמאל (L)</span><input type="number" class="tin num" id="fHandL" min="20" max="300" inputmode="numeric"></label>';
+  modal("מקס לכל יד", body, [{t:"שמור", primary:true, fn:function(){
+    var R = +$("fHandR").value, L = +$("fHandL").value;
+    if(!(R >= 20 && R <= 300 && L >= 20 && L <= 300)){ RT.toast("הזן BPM בין 20 ל־300 לשתי הידיים"); return false; }
+    S.recordHands("single", R, L); renderRudiments(); RT.toast("נשמר ✓");
+  }}, {t:"ביטול"}]);
+}
 function renderRudiments(){
+  renderStage();
   var cur = sel(), list = $("rList"); list.innerHTML = "";
   PLAN.TIERS.forEach(function(t){
     list.appendChild(el("h2", {"class":"tier-h"}, esc(t.name)));
@@ -631,11 +723,13 @@ document.addEventListener("keydown", function(e){
 })();
 
 /* ======================= boot ======================= */
-if(RT.isPreview()){ $("previewBanner").hidden = false; $("previewNote").hidden = false; document.body.classList.add("is-preview"); }
+if(RT.demo){ $("demoBanner").hidden = false; document.body.classList.add("is-demo"); }
+else if(RT.isPreview()){ $("previewBanner").hidden = false; $("previewNote").hidden = false; document.body.classList.add("is-preview"); }
 RT.onChange(function(what){ if((what === "studio" || what === "plan") && route === "today") renderToday(); });
 if(!location.hash) history.replaceState(null, "", "#today");
 go();
-if(RT.migratedNow) RT.toast("הנתונים מגרסה 1 הועברו ✓ (נשמר גיבוי)");
+if(RT.demo && RT.demoJump) RT.demoJump();
+if(RT.migratedNow && !RT.demo) RT.toast("הנתונים מגרסה 1 הועברו ✓ (נשמר גיבוי)");
 document.addEventListener("visibilitychange", function(){ if(!document.hidden && route === "today") renderToday(); });
 
 // test / debugging hooks
@@ -645,7 +739,9 @@ window.__rt = {
   plan:function(){ return copy(RT.plan); },
   studio:function(){ return copy(S.raw()); },
   today:function(){ return copy(S.todaySession()); },
-  P:function(){ var P = SES.state(); return copy({phase:P.phase, i:P.i, bpm:P.bpm, paused:P.paused, bars:P.bars, elapsed:P.elapsed, restHold:P.restHold, sugg:P.sugg, rec:P.rec, step:SES.step(), ladder:P.ladder, n:P.steps.length}); },
+  P:function(){ var P = SES.state(); return copy({phase:P.phase, i:P.i, bpm:P.bpm, paused:P.paused, bars:P.bars, elapsed:P.elapsed, restHold:P.restHold, restKind:P.restKind,
+    dec:P.dec, rec:P.rec, run:P.run, runs:P.runs, step:SES.step(), steps:P.steps.map(function(x){ return {key:x.key, sec:x.sec, bpm:x.bpm}; }), n:P.steps.length,
+    stopped:P.stopped, resumed:P.resumed, results:P.results, blockOver:!!P.blockOver}); },
   B:function(){ var B = BL.state(); return copy(B); },
   metro:function(){ return {bpm:RT.metro.bpm, running:RT.metro.running, sub:RT.metro.sub, log:RT.metro.log.slice()}; },
   settings:function(){ return copy(RT.settings); },
