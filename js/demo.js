@@ -1,8 +1,8 @@
 /* ?demo=adaptive — a SAFE, local-only demo of the adaptive plan (direction C) for checking a preview without real data.
    js/data.js switches every storage key to the "rimon-rudiments-demo" prefix and wipes it on each load; js/sync.js
    is switched off (no /api calls, nothing reaches D1). This file seeds made-up records and opens one state:
-     ?demo=adaptive&screen=today | today-progress | practice-auto-raise | practice-approval | practice-broke |
-                          practice-skip | stage
+     ?demo=adaptive&screen=today | today-progress | practice-play | practice-auto-raise | practice-approval |
+                          practice-broke | practice-skip | stage | rudiments | settings | baseline
    Baselines: single 100, double 80, para 85, weak 85, flam 60 (eighths). */
 (function(){
 "use strict";
@@ -18,8 +18,8 @@ function blockTwice(rud, bpm, at){ S.put("k", "demo|" + rud + "|" + at, {date:at
 
 var t0 = screen === "stage" ? 43 : 9, B = ago(t0);
 base("single", 100, B); base("double", 80, B); base("para", 85, B); base("weak", 85, B); base("flam", 60, B, S8);
-S.put("w", "w_demo1", {date:ago(2), day:RT.ymd(new Date(now - 2 * 864e5)), rot:1, stage:1, done:true, minutes:30, blocks:7});
-S.put("w", "w_demo2", {date:ago(1), day:RT.ymd(new Date(now - 864e5)), rot:2, stage:1, done:true, minutes:30, blocks:7});
+// five completed sessions: the rotation is back at day 1 («חצי מכה ומכה מלאה» in the technique block)
+for(var wi = 1; wi <= 5; wi++) S.put("w", "w_demo" + wi, {date:ago(wi + 0.1), day:RT.ymd(new Date(now - (wi + 0.1) * 864e5)), rot:6 - wi, stage:1, done:true, minutes:30, blocks:7});
 var tenMin = new Date(now - 10 * 60000).toISOString(), hour = new Date(now - 60 * 60000).toISOString();
 if(screen === "practice-auto-raise") run("double", 60, tenMin);                                 // one clean run at 60 already
 if(screen === "practice-approval"){ change("double", 76, 80, hour, false); run("double", 80, tenMin); }  // at clean max 80
@@ -36,7 +36,10 @@ if(screen === "stage"){
 RT.demoJump = function(){
   var SES = RT.session;
   function toBlock(key){ var P = SES.begin(); for(var i = 0; i < P.steps.length; i++) if(P.steps[i].key === key){ SES.goto(i); break; } }
-  if(screen === "stage"){ RT.go("rudiments"); return; }
+  if(screen === "stage" || screen === "rudiments"){ RT.go("rudiments"); return; }
+  if(screen === "settings"){ RT.go("settings"); return; }
+  if(screen === "baseline"){ RT.baseline.begin(); RT.go("baseline"); return; }
+  if(screen === "practice-play"){ toBlock("rudiment:double"); RT.go("practice"); SES.start(); return; }
   if(screen === "practice-skip"){ toBlock("technique"); RT.go("practice"); return; }
   if(screen === "practice-auto-raise" || screen === "practice-approval" || screen === "practice-broke"){
     toBlock("rudiment:double"); SES.demoRun();
