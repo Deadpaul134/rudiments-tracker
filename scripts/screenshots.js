@@ -1,116 +1,102 @@
-// Screenshots of every screen, light + dark, desktop (1440x900) + tablet (1024x768) → screenshots/
-// Usage: npm run screenshots
+// Tempo Studio screenshots: Today, Practice (mid-block), Rudiments and the Baseline test at 1280x800 and 1440x900.
+// Usage:
+//   npm run screenshots                                   → local index.html, saved to docs/rebuild/preview-shots/
+//   node scripts/screenshots.js <url> [outDir]            → any deployed copy, e.g. the Cloudflare preview
+// The page gets demo data in ITS OWN browser storage only. Sync is never configured here, so nothing reaches the server.
 const { chromium } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
 const ROOT = path.resolve(__dirname, '..');
-const URL = pathToFileURL(path.join(ROOT, 'index.html')).href;
-const OUT = path.join(ROOT, 'screenshots');
-const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'reference', 'rudiments-data-2026-10-17.json'), 'utf8'));
+const BASE = (process.argv[2] || pathToFileURL(path.join(ROOT, 'index.html')).href).replace(/#.*$/, '');
+const OUT = path.resolve(process.argv[3] || path.join(ROOT, 'docs', 'rebuild', 'preview-shots'));
 const K = 'rimon-rudiments-v1';
+const paul = JSON.parse(fs.readFileSync(path.join(ROOT, 'reference', 'rudiments-data-2026-10-17.json'), 'utf8'));
+const VIEWS = [{ width: 1280, height: 800 }, { width: 1440, height: 900 }];
+const NOW = new Date('2026-12-10T10:00:00');
 
-const VIEWS = [{ name: 'desktop', width: 1440, height: 900 }, { name: 'tablet', width: 1024, height: 768 }];
-const THEMES = ['light', 'dark'];
+// demo practice history: a baseline on 1.12, a few sessions, one approved raise
+const S16 = 'שש-עשריות', S8 = 'שמיניות';
+const b = (rud, bpm, subdiv = S16) => [`${rud}|2026-12-01T09:00:00.000Z`, { rud, subdiv, bpm, date: '2026-12-01T09:00:00.000Z', src: 'test' }];
+const studio = {
+  __v: 1,
+  b: Object.fromEntries([b('single', 90), b('double', 80), b('para', 85), b('flam', 70, S8), b('weak', 70)]),
+  k: {
+    'w_a|2.0': { rud: 'single', subdiv: S16, bpm: 70, date: '2026-12-03T09:12:00.000Z', block: 'rudiments', rating: 'clean', why: [], reps: 2, src: 'studio' },
+    'w_b|2.0': { rud: 'single', subdiv: S16, bpm: 74, date: '2026-12-08T09:12:00.000Z', block: 'rudiments', rating: 'ok', why: [], reps: 2, src: 'studio' },
+    'w_c|2.0': { rud: 'single', subdiv: S16, bpm: 74, date: '2026-12-09T09:12:00.000Z', block: 'rudiments', rating: 'clean', why: [], reps: 1, src: 'studio' },
+  },
+  t: { 'single|2026-12-03T09:13:00.000Z': { rud: 'single', subdiv: S16, from: 70, to: 74, date: '2026-12-03T09:13:00.000Z', kind: 'raise', basedOn: 'w_a|2.0' } },
+  w: {
+    w_a: { date: '2026-12-03T09:00:00.000Z', day: '2026-12-03', rot: 1, stage: 1, done: true, minutes: 31, blocks: 7 },
+    w_b: { date: '2026-12-08T09:00:00.000Z', day: '2026-12-08', rot: 2, stage: 1, done: true, minutes: 30, blocks: 7 },
+    w_c: { date: '2026-12-09T09:00:00.000Z', day: '2026-12-09', rot: 3, stage: 1, done: true, minutes: 30, blocks: 7 },
+  },
+};
 
-async function shoot(browser, view, theme) {
-  const ctx = await browser.newContext({ viewport: { width: view.width, height: view.height }, colorScheme: theme, deviceScaleFactor: 1, hasTouch: view.name === 'tablet' });
+async function shoot(browser, view) {
+  const ctx = await browser.newContext({ viewport: view, deviceScaleFactor: 1, serviceWorkers: 'block' });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.clock.install({ time: new Date('2026-10-19T10:00:00') });
-  // Paul's real data + a couple of practice days and working tempi so the screens show something meaningful
-  const entries = JSON.parse(JSON.stringify(data.data.entries));
-  entries.flamL.push({ date: '2026-10-18T09:00:00.000Z', kind: 'work', work: 85, clean: null, hard: null, broke: [], notes: '', rating: 'ok' });
-  entries.flamL.push({ date: '2026-10-18T19:00:00.000Z', clean: 125, hard: 135, broke: [], notes: '', breakBpm: 140, src: 'measure' });
-  entries.drag.push({ date: '2026-10-18T09:20:00.000Z', kind: 'work', work: 72, clean: null, hard: null, broke: [], notes: '', rating: 'clean' });
-  // two clean takes at the step-3 tempo → rating it clean once more shows the +4 BPM suggestion
-  entries.d_acc2.push({ date: '2026-10-17T09:30:00.000Z', kind: 'work', work: 110, clean: null, hard: null, broke: [], notes: '', rating: 'clean' });
-  entries.d_acc2.push({ date: '2026-10-18T09:30:00.000Z', kind: 'work', work: 110, clean: null, hard: null, broke: [], notes: '', rating: 'clean' });
-  entries.double8.push({ date: '2026-10-18T19:10:00.000Z', clean: 170, hard: 180, broke: [], notes: '', breakBpm: 185, src: 'measure' });
-  const plan = JSON.parse(JSON.stringify(data.plan));
-  plan.days['2026-10-17'] = 1; plan.days['2026-10-18'] = 1;
-  plan.steps['2026-10-19'] = [0, 1];
-  await page.addInitScript(({ K, entries, plan, theme }) => {
-    if (sessionStorage.getItem('__seeded')) return;
+  await page.route('https://accounts.google.com/**', (r) => r.abort());   // no Google sign-in prompt in the shots
+  await page.clock.install({ time: NOW });
+  await page.addInitScript(({ K, data, studio }) => {
+    if (sessionStorage.getItem('__shots')) return;
     localStorage.clear();
-    localStorage.setItem(K, JSON.stringify({ __v: 2, entries, custom: {} }));
-    localStorage.setItem(K + '-plan', JSON.stringify(plan));
-    localStorage.setItem(K + '-theme', JSON.stringify(theme));
+    localStorage.setItem(K, JSON.stringify(data.data));
+    if (data.plan) localStorage.setItem(K + '-plan', JSON.stringify(data.plan));
+    localStorage.setItem(K + '-studio', JSON.stringify(studio));
     localStorage.setItem(K + '-v2meta', JSON.stringify({ migrated: true, at: '2026-10-19T07:00:00.000Z', fromV1: true }));
-    sessionStorage.setItem('__seeded', '1');
-  }, { K, entries, plan, theme });
+    localStorage.setItem(K + '-ui', JSON.stringify({ rud: 'single' }));
+    sessionStorage.setItem('__shots', '1');
+  }, { K, data: paul, studio });
 
-  // fake microphone so the recorder can be shown (nothing is captured)
-  await page.addInitScript(() => {
-    const md = navigator.mediaDevices || {};
-    md.getUserMedia = () => Promise.resolve({ getTracks: () => [{ stop() {} }] });
-    if (!navigator.mediaDevices) Object.defineProperty(navigator, 'mediaDevices', { value: md });
-    window.MediaRecorder = class { constructor() { this.mimeType = 'audio/webm'; this.state = 'inactive'; }
-      static isTypeSupported() { return true; } start() { this.state = 'recording'; }
-      stop() { this.state = 'inactive'; setTimeout(() => { this.ondataavailable({ data: new Blob(['x']) }); this.onstop(); }, 0); } };
-  });
+  const tag = `${view.width}x${view.height}`;
+  const go = async (hash) => {
+    await page.goto(BASE + '#' + hash);
+    await page.waitForFunction(() => !!window.__rt);
+    await page.evaluate(() => document.fonts && document.fonts.ready);
+    await page.waitForTimeout(300);
+  };
+  const snap = async (name) => { await page.waitForTimeout(200); await page.screenshot({ path: path.join(OUT, `${name}-${tag}.png`) }); };
 
-  const file = (n) => path.join(OUT, `${n}-${theme}-${view.name}.png`);
-  const go = async (hash) => { await page.goto(URL + '#' + hash); await page.waitForFunction(() => !!window.__rt); await page.evaluate(() => document.fonts && document.fonts.ready); await page.waitForTimeout(250); };
-  const snap = async (n, full = true) => { await page.waitForTimeout(150); await page.screenshot({ path: file(n), fullPage: full }); };
+  await go('today');
+  await snap('1-today');
 
-  await go('home'); await snap('01-home');
+  // practice: day 4 rotation, rudiments block, about halfway through the first part
+  await page.evaluate(() => { window.RT.session.begin(); window.RT.go('practice'); window.RT.session.start(); });
+  for (let i = 0; i < 2; i++) await page.evaluate(() => { window.RT.session.next(); window.RT.session.next(); });
+  const bpm = await page.evaluate(() => window.RT.session.state().bpm);
+  await page.clock.fastForward(Math.ceil(4 * 60000 / bpm) + 300);
+  await page.clock.fastForward(150000);
+  await page.evaluate(() => window.RT.session.togglePause());           // freeze the frame (no sound runs during shots)
+  await page.evaluate(() => window.RT.session.togglePause());
+  await snap('2-practice');
+  await page.evaluate(() => { window.RT.session.stop(); });
 
-  await go('practice');
-  await page.evaluate(() => window.RT.practice.start(2));
-  await page.clock.fastForward(2300);
-  await page.clock.fastForward(95000);
-  await snap('02-practice');
+  await go('rudiments');
+  await snap('3-rudiments');
 
-  await page.evaluate(() => window.RT.setFocus(true));
-  await snap('03-focus', false);
-  await page.evaluate(() => window.RT.setFocus(false));
-  // rest + rating prompt
-  await page.clock.fastForward(6 * 60000);
-  await snap('04-practice-rating');
-  // third clean in a row at this tempo → one-tap +4 BPM suggestion
-  await page.click('#restPanel [data-rate="clean"]');
-  await snap('09-practice-raise');
-  await page.evaluate(() => window.RT.practice.stop());
+  // baseline test: second rung of the single-stroke ladder, a few bars in
+  await page.evaluate(() => { window.RT.baseline.begin(); window.RT.go('baseline'); window.RT.baseline.play(); });
+  await page.clock.fastForward(4300);
+  await page.evaluate(() => window.RT.baseline.answer('clean'));
+  await page.clock.fastForward(4 * 60000 / 70 * 5);
+  await snap('4-baseline');
+  await page.evaluate(() => window.RT.baseline.stop());
 
-  // recorder (recording, with countdown) + gap metronome switched on
-  await go('practice');
-  await page.locator('#gapTool .sw').click();
-  await page.evaluate(() => window.RT.practice.start(0));
-  await page.clock.fastForward(2300);
-  await page.clock.fastForward(20000);
-  await page.click('#recBtn');
-  await page.clock.runFor(7000);
-  await snap('10-practice-tools');
-  await page.click('#recBtn');
-  await page.clock.runFor(200);
-  await snap('11-practice-playback');
-  await page.evaluate(() => { window.RT.practice.stop(); window.RT.metro.setGap({ on: false }); });
-
-  await go('measure');
-  await page.selectOption('#mSub', 'flamL');
-  await page.click('#mGo');
-  await page.clock.fastForward(3000);
-  await page.clock.fastForward(30000);
-  await page.clock.fastForward(12000);
-  await page.click('#mMark');
-  await snap('05-measure');
-  await page.click('#mCancel');
-
-  await go('progress'); await snap('06-progress');
-  await go('library');
-  await page.click('.ex[data-ex="flam"] .ex-head');
-  await snap('07-library');
-  await go('settings'); await snap('08-settings');
   await ctx.close();
-  if (errors.length) throw new Error(`${view.name}/${theme}: ${errors.join('; ')}`);
+  return errors;
 }
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
-  for (const view of VIEWS) for (const theme of THEMES) { await shoot(browser, view, theme); console.log('✓', view.name, theme); }
+  const browser = await chromium.launch();
+  let errors = [];
+  for (const v of VIEWS) errors = errors.concat(await shoot(browser, v));
   await browser.close();
-})().catch((e) => { console.error(e); process.exit(1); });
+  console.log('screenshots from ' + BASE + ' → ' + path.relative(ROOT, OUT));
+  if (errors.length) { console.error('page errors:\n' + errors.join('\n')); process.exit(1); }
+})();
