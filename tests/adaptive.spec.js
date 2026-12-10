@@ -401,3 +401,112 @@ test.describe('sync server: adaptive kinds', () => {
     await ctx.close();
   });
 });
+
+/* ======================= preview review fixes ======================= */
+test.describe('preview review: runs, ratings, approval card, Today links, boot', () => {
+  const demo = async (page, screen) => {
+    await page.goto(APP_URL + '?demo=adaptive&screen=' + screen);
+    await page.waitForFunction(() => !!window.__rt);
+  };
+  const bg = (page, sel) => page.locator(sel).evaluate((b) => getComputedStyle(b).backgroundColor);
+  const CLEAR = 'rgba(0, 0, 0, 0)';
+
+  test('the run counter and the runs strip include today\'s earlier runs of the block (both runs of the streak)', async ({ page }) => {
+    const cases = {
+      'practice-auto-raise': ['60 · נקי · 16 תיבות', '60 · נקי · 16 תיבות'],
+      'practice-approval': ['80 · נקי · 16 תיבות', '80 · נקי · 16 תיבות'],
+      'practice-broke': ['67 · נקי · 16 תיבות', '67 · נשבר · 16 תיבות'],
+    };
+    for (const [screen, chips] of Object.entries(cases)) {
+      await demo(page, screen);
+      await expect(page.locator('#pLine'), screen).toContainText('ריצה 2 הסתיימה');
+      await expect(page.locator('#pRuns li'), screen).toHaveText(chips);
+    }
+  });
+
+  test('ratings: only the picked one is filled; the others are outline', async ({ page }) => {
+    await demo(page, 'practice-broke');
+    await expect(page.locator('#pRest [data-rate="broke"]')).toHaveClass(/\bon\b/);
+    expect(await bg(page, '#pRest [data-rate="clean"]')).toBe(CLEAR);
+    expect(await bg(page, '#pRest [data-rate="ok"]')).toBe(CLEAR);
+    expect(await bg(page, '#pRest [data-rate="broke"]')).not.toBe(CLEAR);
+    await demo(page, 'practice-approval');
+    expect(await bg(page, '#pRest [data-rate="clean"]')).not.toBe(CLEAR);
+    expect(await bg(page, '#pRest [data-rate="broke"]')).toBe(CLEAR);
+  });
+
+  test('the approval card has a title, the why line, the ✓ chips and the clean-max explanation', async ({ page }) => {
+    await demo(page, 'practice-approval');
+    await expect(page.locator('#pAskTag')).toHaveText('דורש אישור · שיא חדש');
+    await expect(page.locator('#pAskT')).toHaveText('להעלות מ־80 ל־82?');
+    await expect(page.locator('#pAskWhy')).toHaveText('נקי פעמיים ב־80 ← להעלות ל־82, מעל המקסימום הנקי');
+    await expect(page.locator('#pAskChecks li')).toHaveText(['✓ 2 חזרות נקיות של 16 תיבות', '✓ בלי מתח', '✓ בלי עצירות', '✓ בלי כאב']);
+    await expect(page.locator('#pAskNote')).toHaveText('עד המקסימום הנקי (80) הטמפו עולה לבד; מעליו זה שיא חדש ומחכה לאישור');
+    const st = store({ b: REAL, r: { ...run('double', 50), ...run('double', 50) } });
+    const jump = core.decide(st, { rud: 'double', bpm: 50, bars: 16, rating: 'clean', why: [], id: Object.keys(st.r)[1] });
+    expect(jump).toMatchObject({ need: 'jump', title: 'לקפוץ מ־50 ל־58?', note: 'צעדים של 2 או 4 עולים לבד; קפיצה של 8 מחכה לאישור' });
+  });
+
+  test('Today: «סמן כהושלם» and undo links are at least 44px tall', async ({ page }) => {
+    await demo(page, 'today-progress');
+    const hs = await page.locator('#tBlocks [data-mark], #tBlocks [data-undo]').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
+    expect(hs.length).toBeGreaterThan(0);
+    for (const h of hs) expect(h).toBeGreaterThanOrEqual(44);
+  });
+
+  // a script request dropped on the way (seen on the preview: RT.PLAN / RT.session undefined, demo not applied)
+  const http = require('http'), fs = require('fs'), path = require('path');
+  let server, origin;
+  test.beforeAll(async () => {
+    const root = path.resolve(__dirname, '..');
+    const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+    server = http.createServer((req, res) => {
+      const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      const f = path.join(root, p === '/' ? 'index.html' : p);
+      if (!f.startsWith(root) || /\/api\//.test(p) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
+    });
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    origin = 'http://127.0.0.1:' + server.address().port;
+  });
+  test.afterAll(() => server && server.close());
+
+  test('a script that failed to load: the page reloads once and the demo state still opens', async ({ browser }) => {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' }); const page = await ctx.newPage();
+    let n = 0;
+    await page.route('**/js/plan.js', (r) => (++n === 1 ? r.abort() : r.continue()));
+    await page.goto(origin + '/?demo=adaptive&screen=practice-approval');
+    await expect(page.locator('body')).toHaveAttribute('data-route', 'practice');
+    expect(n).toBe(2);
+    expect((await P(page)).dec).toMatchObject({ kind: 'raise', need: 'record', from: 80, to: 82 });
+    await expect(page.locator('.boot-err')).toHaveCount(0);
+    await ctx.close();
+  });
+
+  test('a script that keeps failing: one reload only, then a short note (no reload loop)', async ({ browser }) => {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' }); const page = await ctx.newPage();
+    let n = 0;
+    await page.route('**/js/session.js', (r) => { n++; return r.abort(); });
+    await page.goto(origin + '/?demo=adaptive&screen=today');
+    await expect(page.locator('.boot-err')).toHaveText('האפליקציה לא נטענה עד הסוף. בדקו את החיבור ורעננו את הדף.');
+    await page.waitForTimeout(500);
+    expect(n).toBe(2);
+    await ctx.close();
+  });
+
+  test('service worker: scripts are network-first (a stale cached copy is never served next to a fresh page)', async ({ browser }) => {
+    const ctx = await browser.newContext(); const page = await ctx.newPage();
+    await page.goto(origin + '/?demo=adaptive&screen=today');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload(); await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    // poison the cached plan.js: a cache-first worker would serve it and the app would break
+    await page.evaluate(async () => {
+      for (const k of await caches.keys()) { const c = await caches.open(k); await c.put(new Request(location.origin + '/js/plan.js'), new Response('window.RT.PLAN = undefined;', { headers: { 'Content-Type': 'text/javascript' } })); }
+    });
+    const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+    await page.goto(origin + '/?demo=adaptive&screen=practice-approval');
+    await expect(page.locator('body')).toHaveAttribute('data-route', 'practice');
+    expect(errs).toEqual([]);
+    await ctx.close();
+  });
+});

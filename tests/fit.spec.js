@@ -15,14 +15,19 @@ for (const [w, h] of VIEWPORTS) {
       await page.goto(APP_URL + '?demo=adaptive&screen=' + screen);
       await page.waitForFunction(() => !!window.__rt);
       const m = await page.evaluate(() => {
-        const de = document.documentElement, playing = /^(practice|baseline)$/.test(document.body.dataset.route), small = [];
-        if (playing) document.querySelector('.screen:not([hidden])').querySelectorAll('button').forEach((b) => {
+        const de = document.documentElement, playing = /^(practice|baseline)$/.test(document.body.dataset.route), small = [], out = [];
+        const name = (b) => b.id || b.dataset.adj || b.dataset.rate || b.textContent.trim().slice(0, 24);
+        document.querySelectorAll('.screen:not([hidden]) button, body > nav button, body > nav a').forEach((b) => {
           const r = b.getBoundingClientRect();
-          if (r.width && r.height && b.offsetParent && (r.height < 63.5 || r.width < 63.5)) small.push(b.id || b.textContent.trim());
+          if (!r.width || !r.height || !b.offsetParent || getComputedStyle(b).visibility === 'hidden') return;
+          if (playing && (r.height < 63.5 || r.width < 63.5)) small.push(name(b));
+          // fully inside the viewport: horizontally everywhere; vertically too while playing (nothing scrolls there)
+          if (r.left < -0.5 || r.right > innerWidth + 0.5 || (playing && (r.top < -0.5 || r.bottom > innerHeight + 0.5))) out.push(name(b));
         });
-        return { sw: de.scrollWidth, iw: innerWidth, sh: de.scrollHeight, ih: innerHeight, playing, small };
+        return { sw: de.scrollWidth, iw: innerWidth, sh: de.scrollHeight, ih: innerHeight, playing, small, out };
       });
       expect(m.sw, `${screen}: horizontal overflow`).toBeLessThanOrEqual(m.iw);
+      expect(m.out, `${screen}: buttons not fully inside the viewport`).toEqual([]);
       if (m.playing) {
         expect(m.sh, `${screen}: scrolls while playing`).toBeLessThanOrEqual(m.ih);
         expect(m.small, `${screen}: targets under 64px`).toEqual([]);
