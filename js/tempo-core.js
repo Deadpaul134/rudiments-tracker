@@ -309,7 +309,29 @@ function make(PLAN){
       suggest:allMet && !deferred, next:PLAN.STAGES[si.n] || null};
   }
 
+  /* ---------- block completions: the manual «סמן כהושלם» window ---------- */
+  // Paul's calendar day ("YYYY-MM-DD") in Asia/Jerusalem, whatever the device's zone
+  var jerFmt = null;
+  try{ jerFmt = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Jerusalem", year:"numeric", month:"2-digit", day:"2-digit"}); }catch(e){}
+  function jerusalemDay(t){
+    var d = new Date(typeof t === "number" ? t : String(t)); if(isNaN(d.getTime())) return null;
+    if(!jerFmt) return d.toISOString().slice(0, 10);
+    var o = {}; jerFmt.formatToParts(d).forEach(function(p){ o[p.type] = p.value; });
+    return o.year + "-" + o.month + "-" + o.day;
+  }
+  function dayDiff(a, b){   // b − a in whole days, for "YYYY-MM-DD" keys
+    function u(k){ var p = String(k).split("-"); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
+    return Math.round((u(b) - u(a)) / 864e5);
+  }
+  var MANUAL_DAYS = 2;     // today and the previous 2 days, never older, never in the future
+  function manualDays(todayKey){ var out = []; for(var i = 0; i <= MANUAL_DAYS; i++){ var p = String(todayKey).split("-"); out.push(new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]) - i * 864e5).toISOString().slice(0, 10)); } return out; }
+  function canMarkManual(day, todayKey){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(day)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(todayKey))) return false;
+    var d = dayDiff(day, todayKey); return d >= 0 && d <= MANUAL_DAYS;
+  }
+
   return {
+    jerusalemDay:jerusalemDay, dayDiff:dayDiff, manualDays:manualDays, canMarkManual:canMarkManual, MANUAL_DAYS:MANUAL_DAYS,
     list:list, baselines:baselines, planStart:planStart, stage:stage, stageInfo:stageInfo, planMonth:planMonth, doneWorkouts:doneWorkouts,
     rotation:rotation, checkRud:checkRud, weekKeys:weekKeys, weekDays:weekDays, subdivOf:subdivOf, latestBaseline:latestBaseline,
     results:results, changes:changes, cleanTwice:cleanTwice, cleanMax:cleanMax, workTempoInfo:workTempoInfo,

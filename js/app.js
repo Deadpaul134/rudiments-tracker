@@ -81,18 +81,29 @@ function lastAuto(rud){
   var ef = S.effectiveTempo(rud);
   return ef && ef.basis === "auto-change" ? ef : null;
 }
+var markDay = "";   // «סמן כהושלם» works on today and the previous 2 days (Asia/Jerusalem)
+function renderDays(){
+  var days = S.manualDays(), box = $("tDays"), names = ["היום", "אתמול", "שלשום"];
+  if(days.indexOf(markDay) < 0) markDay = days[0];
+  box.innerHTML = '<span class="tdays-l">סימון עבור</span>' + days.map(function(d, i){
+    var on = d === markDay;
+    return '<button type="button" class="tday' + (on ? " on" : "") + '" role="radio" aria-checked="' + on + '" data-day="' + d + '">' + names[i] + '</button>';
+  }).join("");
+  return markDay;
+}
 function renderToday(){
-  var plan = S.todaySession(), has = S.hasBaseline(), prog = S.todayProgress();
+  var plan = S.todaySession(), has = S.hasBaseline(), today = S.todayProgress(), day = renderDays(), isToday = day === S.pDay();
+  var prog = isToday ? today : S.todayProgress(null, day);
   $("tStage").textContent = "שלב " + plan.stage.n + " · " + plan.stage.name;
   $("tMode").textContent = "מצב: משולב";
   $("tTitle").textContent = "בניתי לך אימון של " + plan.minutes + " דקות";
   $("tWeek").textContent = "השבוע " + S.weekCount() + " מתוך " + PLAN.WEEK_GOAL;
   $("tHello").textContent = firstName();
-  var keys = plan.blocks.map(S.blockKey), started = keys.some(function(k){ return prog[k]; });
-  var nextKey = keys.filter(function(k){ return !prog[k]; })[0] || null;
+  var keys = plan.blocks.map(S.blockKey), started = keys.some(function(k){ return today[k]; });
+  var nextKey = keys.filter(function(k){ return !today[k]; })[0] || null;
   var ol = $("tBlocks"); ol.innerHTML = "";
   plan.blocks.forEach(function(b, i){
-    var key = keys[i], g = prog[key], here = started && key === nextKey;
+    var key = keys[i], g = prog[key], here = isToday && started && key === nextKey;
     var li = el("li", {"class":"blk" + (g ? " is-" + g.status : "") + (here ? " here" : ""), "data-block":b.kind, "data-key":key});
     var chips = (b.chips || []).map(function(c){ return '<span class="bchip">' + esc(c) + '</span>'; }).join("");
     var st = g ? (g.status === "done" ? '<span class="st st-done">✓ הושלם' + (g.manual ? " · ידנית" : "") + '</span>' : '<span class="st st-skip">דולג</span>')
@@ -100,7 +111,7 @@ function renderToday(){
     var acts = "";
     if(!g) acts += '<button type="button" class="lnk" data-mark="' + esc(key) + '">סמן כהושלם</button>';
     var au = b.kind === "rudiment" && lastAuto(b.parts[0].rud);
-    if(au && !g) acts += '<button type="button" class="lnk" data-undo="' + esc(au.id) + '">בטל וחזור ל־' + au.rec.from + '</button>';
+    if(au && !g && isToday) acts += '<button type="button" class="lnk" data-undo="' + esc(au.id) + '">בטל וחזור ל־' + au.rec.from + '</button>';
     li.innerHTML = '<span class="blk-n num">' + (i+1) + '</span><span class="blk-t"><b>' + esc(blockTitle(b)) + chips + st + '</b>' +
       '<small class="blk-l">' + blockLine(b) + '</small><small class="blk-why">' + esc(b.why || "") + '</small>' +
       (acts ? '<span class="blk-acts">' + acts + '</span>' : '') + '</span>' +
@@ -129,14 +140,17 @@ $("tBlocks").addEventListener("click", function(e){
   if(m){
     var key = m.dataset.mark, plan = S.todaySession(), b = plan.blocks.filter(function(x){ return S.blockKey(x) === key; })[0];
     if(!b) return;
-    S.recordBlockDone({block:b.kind, key:key, rud:b.parts[0].rud, session:"", plannedSec:b.min * 60, actualSec:0, manual:true});
-    RT.toast("סומן כהושלם: " + blockTitle(b));
+    if(!S.recordBlockDone({block:b.kind, key:key, rud:b.parts[0].rud, session:"", plannedSec:b.min * 60, actualSec:0, manual:true, day:markDay})){
+      RT.toast("אפשר לסמן רק את היום ואת היומיים שלפניו"); renderToday(); return;
+    }
+    RT.toast("סומן כהושלם: " + blockTitle(b) + (markDay === S.pDay() ? "" : " · " + RT.fmtDate(markDay + "T12:00:00")));
     renderToday();
   } else if(u){
     if(S.undo(u.dataset.undo)) RT.toast("בוטל: הטמפו חזר");
     renderToday();
   }
 });
+$("tDays").addEventListener("click", function(e){ var b = e.target.closest("[data-day]"); if(!b) return; markDay = b.dataset.day; renderToday(); });
 $("tStart").addEventListener("click", function(){
   if(this.dataset.act === "baseline"){ startBaseline(); return; }
   startSession();

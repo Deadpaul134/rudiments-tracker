@@ -205,6 +205,11 @@ textarea.tin{border-radius:var(--r);min-height:72px}
 }
 
 /* ---------- adaptive plan (direction C): Today rows, runs, skip, decision strip, stage progress ---------- */
+.today-list{display:flex;flex-direction:column;gap:12px;min-width:0}
+.tdays{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tdays-l{color:var(--mint);font-weight:700;font-size:var(--t1)}
+.tday{min-height:44px;padding:0 16px;border-radius:var(--r);border:1.5px solid var(--mint);background:transparent;color:var(--cream);font-weight:700}
+.tday.on{background:var(--cream);border-color:var(--cream);color:var(--deep)}
 .blk-t{flex:1}
 .blk-t b{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .blk-why{font-size:var(--t1)!important;color:var(--sage)!important}

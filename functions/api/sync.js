@@ -41,6 +41,16 @@ const bpm = (v) => Number.isFinite(v) && v >= 10 && v <= 400;
 const secs = (v) => Number.isFinite(v) && v >= 0 && v <= 4 * 3600;
 const date = (v) => str(v, 40) && !Number.isNaN(Date.parse(v));
 const strList = (v) => Array.isArray(v) && v.length <= 10 && v.every((x) => str(x, 40));
+// «סמן כהושלם» may mark today or the previous 2 days (Asia/Jerusalem), counted from when the record was made (its
+// `date`), so a device that syncs late is judged by the moment Paul tapped, not by when the server sees it.
+const jerFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' });
+const jerDay = (t) => { const p = Object.fromEntries(jerFmt.formatToParts(new Date(t)).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}`; };
+const keyUtc = (k) => { const [y, m, d] = k.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+export function manualDayOk(day, made) {
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(keyUtc(day))) return false;
+  const diff = Math.round((keyUtc(jerDay(Date.parse(made))) - keyUtc(day)) / 864e5);
+  return diff >= 0 && diff <= 2;
+}
 const SHAPES = {
   r: (d) => str(d.rud, 40) && d.rud && bpm(d.bpm) && Number.isInteger(d.bars) && d.bars >= 1 && d.bars <= 256 &&
     ['clean', 'ok', 'broke'].includes(d.rating) && typeof d.clean === 'boolean' && strList(d.why) && date(d.date) && optStr(d.session) && optStr(d.block, 40),
@@ -49,7 +59,8 @@ const SHAPES = {
   y: (d) => str(d.block, 40) && d.block && optStr(d.key, 80) && optStr(d.rud, 40) && secs(d.plannedSec) && secs(d.remainingSec) &&
     optStr(d.movedTo, 80) && date(d.date) && optStr(d.session) && optStr(d.day, 10),
   a: (d) => str(d.block, 40) && d.block && optStr(d.key, 80) && optStr(d.rud, 40) && secs(d.plannedSec) && secs(d.actualSec) &&
-    (d.manual === undefined || typeof d.manual === 'boolean') && date(d.date) && optStr(d.session) && optStr(d.day, 10),
+    (d.manual === undefined || typeof d.manual === 'boolean') && date(d.date) && optStr(d.session) && optStr(d.day, 10) &&
+    (!d.manual || manualDayOk(d.day, d.date)),
   g: (d) => date(d.date) && ((d.kind === 'advance' && Number.isInteger(d.from) && Number.isInteger(d.to) && d.from >= 1 && d.to === d.from + 1 && d.to <= 4) ||
     (d.kind === 'defer' && Number.isInteger(d.stage) && d.stage >= 1 && d.stage <= 4 && date(d.until))),
 };

@@ -109,19 +109,24 @@ function recordHands(rud, R, L){
 }
 // a block's identity within a day: "warmup", "technique", "rudiment:double", "cooldown"
 function blockKey(b){ var p = b.parts ? b.parts[0] : b; return (b.kind || b.block || b.id) === "rudiment" ? "rudiment:" + (p.rud || b.rud) : (b.kind || b.block || b.id); }
+// block days are Paul's calendar days in Asia/Jerusalem (same keys as /api/mentor)
+function pDay(t){ return core.jerusalemDay(t == null ? RT.now() : t); }
+// o.manual: «סמן כהושלם» for today or the previous 2 days (o.day), never older; no tempo effect, never a run
 function recordBlockDone(o){
-  var d = {block:o.block, key:o.key, rud:o.rud || "", session:o.session || "", day:dayKey(), plannedSec:Math.round(+o.plannedSec || 0),
+  var today = pDay(), day = o.manual && o.day ? o.day : today;
+  if(o.manual && !core.canMarkManual(day, today)) return null;
+  var d = {block:o.block, key:o.key, rud:o.rud || "", session:o.session || "", day:day, plannedSec:Math.round(+o.plannedSec || 0),
     actualSec:Math.round(+o.actualSec || 0), date:iso()};
   if(o.manual) d.manual = true;
   return put("a", uid("a_"), d);
 }
 function recordSkip(o){
-  return put("y", uid("y_"), {block:o.block, key:o.key, rud:o.rud || "", session:o.session || "", day:dayKey(),
+  return put("y", uid("y_"), {block:o.block, key:o.key, rud:o.rud || "", session:o.session || "", day:pDay(),
     plannedSec:Math.round(+o.plannedSec || 0), remainingSec:Math.round(+o.remainingSec || 0), movedTo:o.movedTo || null, date:iso()});
 }
 // today's block status by key: {done|skipped, manual, date}; a completion wins over a skip
-function todayProgress(now){
-  var k = dayKey(now == null ? RT.now() : now), out = {};
+function todayProgress(now, day){
+  var k = day || pDay(now), out = {};
   list("y").forEach(function(x){ if(x.day === k && x.key && !out[x.key]) out[x.key] = {status:"skipped", date:x.date, movedTo:x.movedTo, remainingSec:+x.remainingSec || 0}; });
   list("a").forEach(function(x){ if(x.day === k && x.key) out[x.key] = {status:"done", date:x.date, manual:!!x.manual}; });
   return out;
@@ -202,7 +207,8 @@ RT.studio = {
   subdivOf:subdivOf, todaySession:todaySession, suggest:suggest, decide:decide, recordRun:recordRun, applyAuto:applyAuto,
   approveDecision:approveDecision, undo:undo, undone:undone, recordHands:recordHands, stageAdvance:stageAdvance,
   approveStage:approveStage, deferStage:deferStage, blockKey:blockKey, recordBlockDone:recordBlockDone, recordSkip:recordSkip,
-  todayProgress:todayProgress, dayKey:dayKey, streak:function(id){ return core.streak(st, id); },
+  todayProgress:todayProgress, dayKey:dayKey, pDay:pDay, manualDays:function(){ return core.manualDays(pDay()); },
+  canMarkManual:function(day){ return core.canMarkManual(day, pDay()); }, streak:function(id){ return core.streak(st, id); },
   effectiveTempo:function(id){ return core.effectiveTempo(st, id); }, handGap:function(){ return core.handGap(st); },
   handMax:function(rud){ return core.handMax(st, rud); }, allocateMinutes:core.allocateMinutes, approve:approve, approvedFor:approvedFor, stepFor:stepFor,
   forecast:forecast, history:history, stuck:stuck, reasonName:reasonName, hasBaseline:function(){ return baselines().length > 0; }
