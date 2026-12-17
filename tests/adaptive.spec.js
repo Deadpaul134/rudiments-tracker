@@ -538,3 +538,32 @@ test.describe('preview review: runs, ratings, approval card, Today links, boot',
     await ctx.close();
   });
 });
+
+test.describe('count-in', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-10T10:00:00') });
+    await seed(page, studioKey({ b: REAL }));
+  });
+
+  test('a pause during the count-in does not leave the session stuck on "ספירה…": resume counts in again, then plays', async ({ page }) => {
+    await open(page);
+    await page.click('#tStart');
+    await page.click('#pPlay');                                           // count-in starts
+    let p = await P(page);
+    expect(p.phase).toBe('countin');
+    await page.clock.fastForward(700);
+    await page.click('#pPlay');                                           // pause inside the count-in
+    expect((await P(page)).paused).toBe(true);
+    await page.clock.fastForward(3000);
+    await page.click('#pPlay');                                           // resume
+    p = await P(page);
+    expect(p).toMatchObject({ phase: 'countin', paused: false });
+    await page.clock.fastForward(countIn(p.bpm));
+    p = await P(page);
+    expect(p.phase).toBe('play');                                         // used to stay 'countin' for good
+    const before = p.elapsed;
+    await page.clock.fastForward(5000);
+    expect((await P(page)).elapsed).toBeGreaterThan(before + 4000);       // the timer moves again
+    await expect(page.locator('#pLine')).not.toHaveText('ספירה…');
+  });
+});

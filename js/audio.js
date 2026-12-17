@@ -133,8 +133,15 @@ m.preview = function(){
   if(c.state === "running") go(); else if(c.resume) c.resume().then(go, function(){});
 };
 
+function clockSrc(){ return (m.ctx && m.ctx.state === "running") ? "audio" : "wall"; }
 function scheduler(){
-  var t = now();
+  var t = now(), src = clockSrc();
+  // now() switched clocks mid-run (the audio context finished starting, or was suspended and came back). The two
+  // clocks are far apart, so the times already set no longer mean anything: start again from now. Without this,
+  // a start while the context was still "suspended" left m.next far in the future of the audio clock, and the
+  // metronome went silent with the beat pads frozen on 1.
+  if(m.src && src !== m.src){ m.next = t + 0.02; m.queue = []; }
+  m.src = src;
   if(m.next < t - 0.25) m.next = t + 0.02; // fell behind (tab was asleep) → resync instead of a burst
   while(m.next < t + LOOKAHEAD){
     var counting = m.countLeft > 0;
@@ -166,7 +173,7 @@ m.start = function(opts){
   opts = opts || {};
   ensureAudio();
   if(m.running) m.stop(true);
-  m.running = true; m.tick = 0; m.queue = []; m.gen++; m.bar = -1;
+  m.running = true; m.tick = 0; m.queue = []; m.gen++; m.bar = -1; m.src = null;
   m.countLeft = opts.countIn || 0;
   m.next = now() + 0.06;
   m.timer = setInterval(scheduler, TICK_MS); scheduler();

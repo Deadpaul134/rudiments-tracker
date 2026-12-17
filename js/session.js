@@ -66,14 +66,24 @@ function startStep(){
   var s = cur(); if(!s) return;
   P.phase = "countin"; P.paused = false; P.bars = 0;
   metro.setBpm(P.bpm); metro.setSub(subN(s.subdiv));
-  metro.start({countIn:COUNT_IN, onReady:function(){ if(P.phase !== "countin") return; P.phase = "play"; P.last = RT.now(); emit(); }});
+  countIn();
   RT.keepAwake(true);
   startTimer(); emit();
 }
+// the count-in bar, then play. Used by a new run/block and by a resume that comes back into the count-in (a pause
+// during the count-in stops the metronome, and its onReady with it; without a fresh one the session stayed in
+// "ספירה…" for good and the timer never moved).
+function countIn(){
+  P.countEnd = RT.now() + COUNT_IN * 60000 / P.bpm;
+  metro.start({countIn:COUNT_IN, onReady:playNow});
+}
+function playNow(){ if(P.phase !== "countin" || P.paused) return; P.phase = "play"; P.last = RT.now(); emit(); }
 function startTimer(){ if(!timer) timer = setInterval(tick, TICK); }
 function stopTimer(){ clearInterval(timer); timer = null; }
 function tick(){
   var now = RT.now();
+  // safety net: the count-in is over by the clock but its onReady never came → play anyway
+  if(P.phase === "countin" && !P.paused && P.countEnd && now >= P.countEnd + 1500) playNow();
   if(P.phase === "play" && !P.paused){
     var s = cur(), dt = Math.max(0, now - (P.last || now));
     P.last = now; P.elapsed += dt; P.bars += dt / barMs(P.bpm);
@@ -96,7 +106,11 @@ function togglePause(){
   if(P.phase === "ready"){ startStep(); return; }
   if(P.phase === "rest"){ next(); return; }
   if(P.phase !== "play" && P.phase !== "countin") return;
-  if(P.paused){ P.paused = false; P.last = RT.now(); metro.start({countIn:0}); }
+  if(P.paused){
+    P.paused = false; P.last = RT.now();
+    if(P.phase === "countin") countIn();          // paused during the count-in: count in again, then play
+    else metro.start({countIn:0});
+  }
   else { P.paused = true; metro.stop(true); }
   emit();
 }
