@@ -2,7 +2,7 @@
    scripts/styles (one deploy, never a mixed shell); the cache is only the offline fallback. Never cache or
    intercept /api/*, Google auth, or non-GET. */
 "use strict";
-var VERSION = "rt-v7-adaptive";
+var VERSION = "rt-v8-countin-fix";
 var APP = "rt-app-" + VERSION;
 var FILES = [
   "./",
