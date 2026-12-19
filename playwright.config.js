@@ -8,7 +8,8 @@ module.exports = defineConfig({
   use: {
     ...devices['Desktop Chrome'],
     viewport: { width: 1440, height: 900 },
-    launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] },
+    // PW_CHROMIUM_PATH: use a preinstalled Chromium (cloud sessions). Unset = Playwright's own browser.
+    launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'], executablePath: process.env.PW_CHROMIUM_PATH || undefined },
   },
   projects: [{ name: 'chromium' }],
 });
